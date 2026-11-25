@@ -1,5 +1,35 @@
-node_modules/
+# macOS / OS & Editor artifacts
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.log
+*.bak/
+*.electron.bak/
+
+# Build outputs & Rust target
+**/target/
 dist/
 *.dmg
-*.DS_Store
-*ssh-agent*
+*.exe
+*.zip
+*.tar.gz
+*.app/
+**/vendor/
+
+# Unrelated sibling workspaces & notices
+/Lotus Browser/
+/Lotus Chat/
+/NOTICES.md
+/LotusPrive
+
+# Large reference assets, unreferenced drafts, and legacy Electron files inside LotusPrivé
+LotusPriv*/analysis/
+LotusPriv*/lotus/
+LotusPriv*/main.js
+LotusPriv*/package.json
+LotusPriv*/package-lock.json
+LotusPriv*/node_modules/
+LotusPriv*/app.log
+LotusPriv*/LotusPriv*.app/
+LotusPriv*/LotusPriv*.dmg
+LotusPriv*/LotusPriv*.electron.bak/

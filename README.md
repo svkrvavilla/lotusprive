@@ -1,57 +1,72 @@
-# Overlay Media Player
+# LotusPrivé
 
-Overlay Media Player is an open-source, lightweight, transparent media player built with Electron. It allows you to play videos with customizable overlays, ideal for presentations, gaming, or media previews. Features include:
+A cross-platform native desktop transparent media overlay player and encrypted card library built with **Rust**, `tao`, and `wry`.
 
-- Toggle transparency with chroma key color selection (Black, Green, Blue, Custom)
-- Lock/Unlock window click-through
-- Resize options (50%, 100%, 150%)
-- Slider for video control
-- Drag to move
-- Double-tap for next video
-- Context menu for playback control
-- Support for .webm and .mp4 files
+---
 
-## Download
+## Features
 
-Download the latest version of Overlay Media Player:
-- [macOS Silicon (ARM) v1.0.1](https://github.com/saivinay1805/overlay-media-player/releases/download/v1.0.1/Overlay.Media.Player-1.0.0-arm64.dmg)
-- [macOS Intel v1.0.1](https://github.com/saivinay1805/overlay-media-player/releases/download/v1.0.1/Overlay.Media.Player-1.0.0.dmg)
-- [Windows v1.0.1](https://github.com/saivinay1805/overlay-media-player/releases/download/v1.0.1/Overlay.Media.Player.Setup.1.0.0.exe)
+* **Transparent Desktop Overlay (`index.html`)**: Frameless, always-on-top, foot-anchored transparent video player with real-time WebGL chroma keying, drag-to-reposition, click-through lock, and dual-dancer playback.
+* **Spatial Media Library (`library.html`)**: Searchable catalog with favorites, categories, star ratings, custom playlists, play queue drawer, and theme/chroma settings.
+* **Encrypted `.lotuscard` Container (`lotuscard.rs`)**: AES-256-GCM chunked container format (`1 MiB` streaming chunks decrypted on the fly in memory), HTTP range streaming, embedded preview thumbnails, and a local license keyring vault with revoke/restore support.
+* **Cross-Platform Builds**:
+  * **macOS** (Universal Binary: Apple Silicon `arm64` + Intel `x86_64`)
+  * **Windows** (`x86_64`)
+  * **Linux** (`x86_64`, GTK3 + WebKitGTK)
 
-  
-## Installation
+---
 
-1. Clone the repository:
-   git clone https://github.com/saivinay1805/overlay-media-player.git
-2. Navigate to the project directory:
-   cd overlay-media-player
-3. Install dependencies:
-   npm install
-4. Create a `videos` folder and add .webm or .mp4 files:
-   mkdir videos
-   # Add your video files to the videos folder
-5. Run the app:
-   npm start
+## Project Layout
 
-## Building for macOS
+```text
+.
+├── .github/workflows/release.yml   # Automated CI builds (macOS Universal, Windows x64, Linux x64)
+└── LotusPrivé/
+    ├── index.html                  # Transparent desktop overlay player
+    ├── library.html                # Spatial library, queue, vault & settings UI
+    ├── assets/                     # App icons and tray assets
+    └── lotus-prive/
+        ├── Cargo.toml
+        ├── build_app.sh            # macOS Universal .app & .dmg packager
+        └── src/
+            ├── main.rs             # Window lifecycle, tray, dialogs & CLI
+            ├── server.rs           # Token-authenticated local HTTP media/vault server
+            ├── lotuscard.rs        # .lotuscard AES-256-GCM pack/decrypt & keyring vault
+            ├── transcoder.rs       # On-demand alpha transcoding cache
+            ├── video_scanner.rs    # Library media & .lotuscard scanner
+            ├── settings.rs         # Persistent settings & atomic writer
+            ├── ipc.rs              # Native WebView IPC bridge
+            └── tests.rs            # Unit & integration tests
+```
 
-To build a .dmg file for macOS:
-1. Run the build command:
-   npm run build
-2. Find the output in the `dist` folder.
+---
 
-## Usage
+## Building & Running
 
-- Use **File > Select Video** or **Select Video Folder** menu to load videos.
-- Toggle transparency with **File > Toggle Transparency** (Command+R).
-- Choose a chroma key color with **File > Chroma Key Color**.
-- Toggle the slider with **File > Toggle Slider** (Command+T).
-- Lock/Unlock the window with **File > Lock/Unlock Window** (Command+L).
-- Resize the window with **File > Resize**.
-- Drag the window to move it.
-- Double-tap to play the next video.
-- Right-click for a context menu with additional controls (Pause/Play, Select Video, Random, Previous, Close).
+### Prerequisites
+* [Rust toolchain](https://rustup.rs/) (`stable`)
+* `ffmpeg` / `ffprobe` (for transcoding or packing `.lotuscard` containers)
+* **Linux only:** `libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`
 
-## License
+### Run Unit Tests
+```bash
+cd "LotusPrivé/lotus-prive"
+cargo test
+```
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+### Build macOS Universal App & DMG
+```bash
+cd "LotusPrivé/lotus-prive"
+./build_app.sh --dmg
+```
+
+### Build Windows / Linux Release Binary
+```bash
+cd "LotusPrivé/lotus-prive"
+cargo build --release
+```
+
+### Pack a `.lotuscard` File
+```bash
+cargo run --release -- --pack-card <input-video> <output.lotuscard> [model-name]
+```

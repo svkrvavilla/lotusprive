@@ -1,0 +1,80 @@
+name: Release Cross-Platform Builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build Universal macOS .app & .dmg
+        run: |
+          chmod +x "LotusPrivé/lotus-prive/build_app.sh"
+          bash "LotusPrivé/lotus-prive/build_app.sh" --dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LotusPrive-macOS-Universal
+          path: LotusPrivé/LotusPrivé-macOS-Universal.dmg
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build Windows x64 Release
+        working-directory: LotusPrivé/lotus-prive
+        run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Package Windows Portable Zip
+        shell: pwsh
+        run: |
+          $out = "dist/LotusPrive-Windows-x64"
+          New-Item -ItemType Directory -Force -Path "$out/assets" | Out-Null
+          Copy-Item "LotusPrivé/lotus-prive/target/x86_64-pc-windows-msvc/release/lotus-prive.exe" "$out/LotusPrive.exe"
+          Copy-Item "LotusPrivé/index.html" "$out/"
+          Copy-Item "LotusPrivé/library.html" "$out/"
+          foreach ($a in @("lotus-icon-dark.png","trayTemplate.png","trayTemplate@2x.png","app-icon-256.png")) {
+            if (Test-Path "LotusPrivé/assets/$a") { Copy-Item "LotusPrivé/assets/$a" "$out/assets/" }
+          }
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/LotusPrive-Windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LotusPrive-Windows-x64
+          path: dist/LotusPrive-Windows-x64.zip
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - name: Install GTK / WebKitGTK Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Build Linux x64 Release
+        working-directory: LotusPrivé/lotus-prive
+        run: cargo build --release --target x86_64-unknown-linux-gnu
+      - name: Package Linux Tarball
+        run: |
+          OUT="dist/LotusPrive-Linux-x64"
+          mkdir -p "$OUT/assets"
+          cp "LotusPrivé/lotus-prive/target/x86_64-unknown-linux-gnu/release/lotus-prive" "$OUT/lotus-prive"
+          cp "LotusPrivé/index.html" "LotusPrivé/library.html" "$OUT/"
+          for a in lotus-icon-dark.png trayTemplate.png trayTemplate@2x.png app-icon-256.png; do
+            if [ -f "LotusPrivé/assets/$a" ]; then cp "LotusPrivé/assets/$a" "$OUT/assets/"; fi
+          done
+          tar -czf dist/LotusPrive-Linux-x64.tar.gz -C dist LotusPrive-Linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LotusPrive-Linux-x64
+          path: dist/LotusPrive-Linux-x64.tar.gz

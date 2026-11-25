@@ -1,0 +1,4544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LotusPrivé</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    #screen-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* Dancer positioned element: free to move anywhere on display */
+    #dancer-container {
+      position: absolute;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      z-index: 50;
+      filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+      transition: opacity 0.2s ease;
+      will-change: left, bottom, width, height;
+    }
+
+    #dancer-container.grabbing {
+      cursor: grabbing !important;
+    }
+
+    #dancer-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      transition: opacity 0.1s ease-in-out;
+    }
+
+    /* ========================================================
+       FLOATING RADIAL HUD (LotusPrivé Obsidian Glass)
+       ======================================================== */
+    #wheel-menu {
+      position: fixed;
+      width: 180px;
+      height: 180px;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 200;
+      background: transparent !important;
+      transition: opacity 0.16s ease;
+    }
+
+    #wheel-menu.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Precision Center Hub Button (Play/Pause) */
+    .wheel-hub {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      top: 68px;
+      left: 68px;
+      border-radius: 50%;
+      background: rgba(20, 20, 26, 0.92);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(229, 196, 121, 0.35);
+      color: #e5c479;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      z-index: 10;
+      transform: scale(0.3) rotate(-25deg);
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.26, 1, 0.3, 1), opacity 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      will-change: transform, opacity;
+    }
+
+    #wheel-menu.open .wheel-hub {
+      transform: scale(1) rotate(0deg);
+      opacity: 1;
+    }
+
+    .wheel-hub:hover {
+      transform: scale(1.12) rotate(0deg) !important;
+      background: rgba(28, 28, 36, 0.96);
+      border-color: rgba(229, 196, 121, 0.65);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .wheel-hub:active {
+      transform: scale(0.94) rotate(0deg) !important;
+    }
+
+    /* Precision Frosted Glass Satellite Buttons */
+    .wheel-btn {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(18, 18, 24, 0.88);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #a1a1aa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 5;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.16s ease-in, opacity 0.14s ease-in, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+      will-change: transform, opacity;
+    }
+
+    /* Target positions around center (90, 90) with radius 64px for 9 buttons */
+    .wheel-btn.btn-pos-1 { top: 8px; left: 72px; transform: translate3d(0px, 64px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-2 { top: 23px; left: 113px; transform: translate3d(-41px, 49px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-3 { top: 61px; left: 135px; transform: translate3d(-63px, 11px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-4 { top: 104px; left: 127px; transform: translate3d(-55px, -32px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-5 { top: 132px; left: 94px; transform: translate3d(-22px, -60px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-6 { top: 132px; left: 50px; transform: translate3d(22px, -60px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-7 { top: 104px; left: 17px; transform: translate3d(55px, -32px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-8 { top: 61px; left: 9px; transform: translate3d(63px, 11px, 0) scale(0.08); }
+    .wheel-btn.btn-pos-9 { top: 23px; left: 31px; transform: translate3d(41px, 49px, 0) scale(0.08); }
+
+    /* Open State: Unfold spring and staggered arrival */
+    #wheel-menu.open .wheel-btn {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+    }
+
+    /* Staggered cascading fanning out */
+    #wheel-menu.open .btn-pos-1 { transition-delay: 0.02s; }
+    #wheel-menu.open .btn-pos-2 { transition-delay: 0.04s; }
+    #wheel-menu.open .btn-pos-3 { transition-delay: 0.06s; }
+    #wheel-menu.open .btn-pos-4 { transition-delay: 0.08s; }
+    #wheel-menu.open .btn-pos-5 { transition-delay: 0.10s; }
+    #wheel-menu.open .btn-pos-6 { transition-delay: 0.12s; }
+    #wheel-menu.open .btn-pos-7 { transition-delay: 0.14s; }
+    #wheel-menu.open .btn-pos-8 { transition-delay: 0.16s; }
+    #wheel-menu.open .btn-pos-9 { transition-delay: 0.18s; }
+
+    /* Hover State: Calm lift reaction */
+    #wheel-menu.open .wheel-btn:hover {
+      background: rgba(28, 28, 36, 0.96);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #f4f4f5;
+      transform: translate3d(0, 0, 0) scale(1.14) !important;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition-delay: 0s !important;
+    }
+
+    #wheel-menu.open .wheel-btn:active {
+      transform: translate3d(0, 0, 0) scale(0.94) !important;
+      transition-delay: 0s !important;
+    }
+
+    /* Active Indicator: Subtle Champagne Accent */
+    .wheel-btn.active-indicator {
+      background: rgba(229, 196, 121, 0.12);
+      border-color: rgba(229, 196, 121, 0.45);
+      color: #e5c479;
+    }
+
+    .wheel-btn#btn-close:hover {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+
+    /* ========================================================
+       QUEUE DRAWER (Exact Match to Library Queue Panel)
+       ======================================================== */
+    #playlist-drawer {
+      position: fixed;
+      top: 36px;
+      right: 24px;
+      width: 360px;
+      height: 580px;
+      max-height: calc(100vh - 50px);
+      background: rgba(16, 17, 24, 0.86);
+      backdrop-filter: blur(34px) saturate(190%);
+      -webkit-backdrop-filter: blur(34px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      box-shadow: -14px 22px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+      display: none;
+      flex-direction: column;
+      padding: 16px 18px;
+      gap: 10px;
+      z-index: 250;
+      color: #f4f4f5;
+      pointer-events: auto;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    @keyframes lensoDrawerIn {
+      from {
+        opacity: 0;
+        transform: scale(0.93) translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    #playlist-drawer.open {
+      display: flex;
+      animation: lensoDrawerIn 0.26s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .queue-tabs-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .queue-tab-btn {
+      background: transparent;
+      border: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.45);
+      padding: 4px 0 6px 0;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.18s ease;
+      letter-spacing: -0.1px;
+    }
+
+    .queue-tab-btn:hover {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .queue-tab-btn.active {
+      color: #fff;
+    }
+
+    .queue-tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -9px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #3b82f6;
+      border-radius: 2px;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+    }
+
+    .queue-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .queue-btn-tiny {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.75);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .queue-btn-tiny:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    .queue-close-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .queue-close-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    /* MODES ROW */
+    .queue-modes-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 0;
+    }
+
+    .queue-modes-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: rgba(255, 255, 255, 0.75);
+      text-transform: uppercase;
+    }
+
+    .queue-mode-pills {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .queue-pill-btn {
+      position: relative;
+      width: 30px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: rgba(255, 255, 255, 0.52);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .queue-pill-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+    .queue-pill-btn.active {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #93c5fd;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.35);
+    }
+
+    /* NOW PLAYING CARD */
+    .queue-now-card {
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+    }
+
+    .queue-now-card-inner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .queue-now-eq {
+      display: flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 16px;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .queue-now-eq .eq-col {
+      width: 2.8px;
+      border-radius: 1.5px;
+      background: #10b981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+      height: 4px;
+      transition: height 0.2s ease;
+    }
+
+    .queue-now-eq.playing .eq-col:nth-child(1) {
+      animation: eqBarWave 0.75s ease-in-out infinite alternate;
+    }
+    .queue-now-eq.playing .eq-col:nth-child(2) {
+      animation: eqBarWave 0.55s ease-in-out infinite 0.15s alternate;
+    }
+    .queue-now-eq.playing .eq-col:nth-child(3) {
+      animation: eqBarWave 0.9s ease-in-out infinite 0.3s alternate;
+    }
+    .queue-now-eq.playing .eq-col:nth-child(4) {
+      animation: eqBarWave 0.65s ease-in-out infinite 0.1s alternate;
+    }
+
+    @keyframes eqBarWave {
+      0% { height: 4px; }
+      100% { height: 16px; }
+    }
+
+    .queue-now-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .queue-now-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .queue-now-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.1px;
+    }
+
+    .queue-now-sub {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-btn-more {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .queue-btn-more:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    /* SECTION HEADER */
+    .queue-sec-header {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: rgba(255, 255, 255, 0.5);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2px;
+      padding: 0 2px;
+    }
+
+    /* SEARCH BAR */
+    .drawer-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      padding: 6px 10px;
+      transition: all 0.18s ease;
+    }
+    .drawer-search-wrap:focus-within {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(59, 130, 246, 0.5);
+    }
+    .drawer-search-icon {
+      color: rgba(255, 255, 255, 0.45);
+      flex-shrink: 0;
+    }
+    .drawer-search-wrap input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+    }
+    .drawer-search-wrap input::placeholder {
+      color: rgba(255, 255, 255, 0.35);
+    }
+
+    /* SCROLLABLE QUEUE LIST */
+    .queue-scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 4px;
+      min-height: 0;
+    }
+    .queue-scroll-list::-webkit-scrollbar {
+      width: 5px;
+    }
+    .queue-scroll-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+    }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .queue-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateX(2px);
+    }
+    .queue-item.active {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(96, 165, 250, 0.45);
+    }
+
+    .queue-item-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      flex-shrink: 0;
+    }
+
+    .queue-item-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .queue-item-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item-sub {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.45);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item-badge {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.4);
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      white-space: nowrap;
+    }
+
+    /* ========================================================
+       HOVER HUD & TIMELINE SCRUBBER
+       ======================================================== */
+    .hover-hud {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      background: rgba(14, 14, 18, 0.88);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.20s cubic-bezier(0.16, 1, 0.3, 1), transform 0.20s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 50;
+      user-select: none;
+      width: max-content;
+      max-width: 90%;
+    }
+
+    /* When scrubber is disabled by user setting, completely vanish */
+    .hover-hud.hud-disabled {
+      display: none !important;
+    }
+
+    /* Hover state: when mouse is over dancer and HUD is enabled */
+    #dancer-container:hover .hover-hud:not(.hud-disabled),
+    .hover-hud.hud-visible:not(.hud-disabled) {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f4f4f5;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    .hud-scrubber-box {
+      position: relative;
+      width: 100px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+    }
+
+    .hud-scrubber-box input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+      transition: height 0.15s ease;
+    }
+
+    .hud-scrubber-box:hover input[type="range"] {
+      height: 5px;
+    }
+
+    .hud-scrubber-box input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .hud-scrubber-box input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .hud-time {
+      font-size: 10.5px;
+      color: #a1a1aa;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+
+    .hud-pill-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 9px;
+      padding: 2px 7px;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #a1a1aa;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-pill-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .hud-pill-btn.active {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    /* Secondary Dancer Containers (Multi-Dancer Mode) */
+    .secondary-dancer {
+      position: absolute;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      z-index: 45;
+      filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+      transition: opacity 0.25s ease;
+      will-change: left, bottom, width, height;
+    }
+
+    .secondary-dancer.grabbing {
+      cursor: grabbing !important;
+    }
+
+    /* Cinematic Dancer Name & Show Overlay */
+    .dancer-name-overlay {
+      position: absolute;
+      bottom: 16%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 60;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    .dancer-name-overlay.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .dancer-title-name {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      line-height: 1.15;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.95), 0 4px 20px rgba(0, 0, 0, 0.7);
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85));
+      max-width: 95%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dancer-title-show {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      font-size: 19px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: rgba(255, 255, 255, 0.92);
+      line-height: 1.25;
+      margin-top: 4px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.95);
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75));
+      max-width: 95%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="screen-container">
+    <!-- Atmospheric Stage Overlays (Ambient lights, club lasers, embers, snow) -->
+    <canvas id="stage-overlay-canvas" style="position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:1;"></canvas>
+
+    <!-- Dancer container: freely moved and scaled across the display -->
+    <div id="dancer-container">
+      <video id="dancer-video" loop playsinline crossorigin="anonymous" style="opacity:0;"></video>
+      <canvas id="gl-canvas" style="display:none; opacity:0; width:100%; height:100%; position:absolute; top:0; left:0; pointer-events:none;"></canvas>
+
+      <!-- Cinematic Dancer Name & Show Overlay -->
+      <div id="dancer-name-overlay" class="dancer-name-overlay">
+        <div class="dancer-title-name"></div>
+        <div class="dancer-title-show"></div>
+      </div>
+
+      <!-- Glassmorphic Hover HUD & Timeline Scrubber (Toggleable On/Off) -->
+      <div id="hover-hud" class="hover-hud hud-disabled">
+        <button id="hud-play-btn" class="hud-btn" title="Play / Pause">
+          <svg id="hud-icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+            <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+          </svg>
+          <svg id="hud-icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none; margin-left:1px;">
+            <polygon points="7 4.5 20 12 7 19.5 7 4.5"></polygon>
+          </svg>
+        </button>
+        <div class="hud-scrubber-box">
+          <input type="range" id="hud-scrubber" min="0" max="100" step="0.1" value="0" />
+        </div>
+        <span id="hud-time" class="hud-time">0:00 / 0:00</span>
+        <button id="hud-speed-btn" class="hud-pill-btn" title="Playback Speed">1.0x</button>
+        <button id="hud-loop-btn" class="hud-pill-btn" title="Toggle Loop Single / Playlist">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- FLOATING RADIAL BUTTONS (Appears ONLY on Right-Click on the dancer) -->
+    <div id="wheel-menu">
+      <!-- 8 Symmetrically Positioned Satellite Floating Buttons with Modern Vector Icons -->
+      <button class="wheel-btn btn-pos-1" id="btn-playlist" title="Playlist & Library">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-2" id="btn-next" title="Next Dancer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5 4 15 12 5 20 5 4"></polygon>
+          <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-3" id="btn-fav" title="Favorite Current Model">
+        <svg id="wheel-heart-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-4 active-indicator" id="btn-autofloor" title="Toggle Auto Floor Snapping">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m6 15-3-3 7-7a5.66 5.66 0 0 1 8 8l-7 7-3-3"></path>
+          <path d="m10 7 4 4"></path>
+          <path d="m5 12 4 4"></path>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-5" id="btn-mute" title="Mute / Unmute Dancer">
+        <svg id="wheel-mute-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-6" id="btn-chroma" title="Hardware GPU WebGL Chroma-Key">
+        <svg id="wheel-chroma-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.5"></circle>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.93 4.93l2.12 2.12m9.9 9.9l2.12 2.12M4.93 19.07l2.12-2.12m9.9-9.9l2.12-2.12"></path>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-7" id="btn-prev" title="Previous Dancer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="19 20 9 12 19 4 19 20"></polygon>
+          <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-8" id="btn-open-app" title="Open App Window">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+        </svg>
+      </button>
+
+      <button class="wheel-btn btn-pos-9" id="btn-close" title="Close Radial / LotusPrivé">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Center Hub Button (Play/Pause) -->
+      <button class="wheel-hub" id="btn-play" title="Play / Pause">
+        <svg id="hub-icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="5" width="4" height="14" rx="1.5"></rect>
+          <rect x="14" y="5" width="4" height="14" rx="1.5"></rect>
+        </svg>
+        <svg id="hub-icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none; margin-left:2px;">
+          <polygon points="7 4.5 20 12 7 19.5 7 4.5"></polygon>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Searchable Playlist / Queue Drawer (Match Library Queue Panel) -->
+    <div id="playlist-drawer">
+      <div class="queue-header">
+        <div class="queue-tabs-group" role="tablist">
+          <button class="queue-tab-btn active" id="drawer-tab-queue" role="tab" aria-selected="true">
+            Queue
+          </button>
+          <button class="queue-tab-btn" id="drawer-tab-recent" role="tab" aria-selected="false">
+            Recently played
+          </button>
+          <button class="queue-tab-btn" id="drawer-tab-playlists" role="tab" aria-selected="false">
+            Playlists
+          </button>
+        </div>
+        <div class="queue-header-actions">
+          <button class="queue-btn-tiny" id="drawer-btn-shuffle" title="Shuffle Rotation">Shuffle</button>
+          <button class="queue-btn-tiny" id="drawer-btn-lib" title="Open Full Library Window">Library</button>
+          <button class="queue-close-btn" id="close-drawer" title="Close Drawer (Esc)">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="queue-modes-bar" id="drawer-modes-bar">
+        <div class="queue-modes-label" id="drawer-target-label">Now playing</div>
+        <div class="queue-mode-pills" role="toolbar" aria-label="Playback modes">
+          <button class="queue-pill-btn active" id="dpill-mode-loop" title="Loop current show">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 1 21 5 17 9"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 23 3 19 7 15"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+          </button>
+          <button class="queue-pill-btn" id="dpill-mode-random" title="Random shuffle">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+          </button>
+          <button class="queue-pill-btn" id="dpill-mode-autoplay" title="Continuous Auto-play">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18.178 8c5.096 0 5.096 8 0 8-2.695 0-4.71-3.37-6.178-5-1.467-1.63-3.483-5-6.178-5-5.096 0-5.096 8 0 8 2.695 0 4.71-3.37 6.178-5 1.467-1.63 3.483-5 6.178-5z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Now Playing Card with live green equalizer bars, thumbnail, info, and ••• -->
+      <div class="queue-now-card" id="drawer-now-card">
+        <!-- Dynamically populated -->
+      </div>
+
+      <!-- Up Next Header -->
+      <div class="queue-sec-header" id="drawer-sec-header">
+        <span id="drawer-sec-title">UP NEXT IN ROTATION</span>
+        <span id="drawer-count-badge" style="opacity:0.85; font-size:10px;">0 SHOWS</span>
+      </div>
+
+      <!-- Search Input -->
+      <div class="drawer-search-wrap">
+        <svg class="drawer-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="search-input" placeholder="Search dancers or folders..." />
+      </div>
+
+      <!-- Scrollable List of Cards -->
+      <div class="queue-scroll-list" id="playlist-items"></div>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    const dancerContainer = document.getElementById('dancer-container');
+    const video = document.getElementById('dancer-video');
+    const glCanvas = document.getElementById('gl-canvas');
+    const wheelMenu = document.getElementById('wheel-menu');
+    const wheelModelName = document.getElementById('wheel-model-name');
+    const wheelHeartIcon = document.getElementById('wheel-heart-icon');
+    const playlistDrawer = document.getElementById('playlist-drawer');
+    const playlistItems = document.getElementById('playlist-items');
+    const searchInput = document.getElementById('search-input');
+    const closeDrawerBtn = document.getElementById('close-drawer');
+
+    // Wheel menu buttons
+    const btnPlay = document.getElementById('btn-play');
+    const btnNext = document.getElementById('btn-next');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnPlaylist = document.getElementById('btn-playlist');
+    const btnOpenApp = document.getElementById('btn-open-app');
+    const btnFav = document.getElementById('btn-fav');
+    const btnAutoFloor = document.getElementById('btn-autofloor');
+    const btnMute = document.getElementById('btn-mute');
+    const btnChroma = document.getElementById('btn-chroma');
+    const btnClose = document.getElementById('btn-close');
+    const btnScrubberToggle = document.getElementById('btn-scrubber-toggle');
+
+    // Hover HUD & Scrubber elements
+    const hoverHud = document.getElementById('hover-hud');
+    const hudPlayBtn = document.getElementById('hud-play-btn');
+    const hudIconPause = document.getElementById('hud-icon-pause');
+    const hudIconPlay = document.getElementById('hud-icon-play');
+    const hudScrubber = document.getElementById('hud-scrubber');
+    const hudTime = document.getElementById('hud-time');
+    const hudSpeedBtn = document.getElementById('hud-speed-btn');
+    const hudLoopBtn = document.getElementById('hud-loop-btn');
+
+    // Application State
+    let videos = [];
+    let currentIndex = 0;
+    let currentScale = 1.0;
+    let currentOpacity = 1.0;
+    let snapFloorEnabled = true; // Auto floor gravity when released
+    let dockSnapEnabled = false;
+    let clickThroughActive = true;
+    let autoAdvanceEnabled = false;
+    let shuffleEnabled = false;
+    let loopSingleEnabled = false;
+    let userQueue = [];
+    let showScrubberSetting = false;
+    let isScrubbing = false;
+    let favoritesList = [];
+    let currentVolume = 1.0;
+    let currentMuted = false;
+    let isDancerSleeping = false;
+
+    // Multi-Dancer & Advanced Playback State
+    let maxDancers = 1;
+    let allowDuplicateShows = false;
+    let intermissionDelay = 0; // seconds (0 to 60)
+    let showDurationLimit = 0; // minutes (0 = full video)
+    let showModelName = false;
+    let preventUpscale = false;
+    let spatialTheme = "obsidian";
+    let isIntermission = false;
+    let secondaryDancers = []; // Multi-dancer slot array
+
+    // Single-Click Action & Stage Overlays State
+    let leftClickAction = 'toggleSize'; // 'toggleSize', 'playPause', 'radialMenu', 'next', 'dragOnly'
+    let zoomScale = 1.0;
+    let hideOthersOnZoom = false;
+    let customPlaylists = [];
+    let savedSlotLayouts = [];
+    let isCompactSize = false;
+    let singleClickTimer = null;
+    let stageOverlayMode = 'none';
+    const stageOverlayCanvas = document.getElementById('stage-overlay-canvas');
+    const stageOverlayCtx = stageOverlayCanvas ? stageOverlayCanvas.getContext('2d') : null;
+    let stageOverlayAnimId = null;
+    let stageParticles = [];
+    let stageAnimT = 0;
+
+    // Stealth Mode State
+    let isStealth = false;
+    let preStealthOpacity = 1.0;
+    let preStealthPaused = false;
+
+    // Gesture tracking
+    let lastClickTime = 0;
+
+    // Dancer Position (left and bottom relative to screen viewport)
+    let dancerPos = { left: 100, bottom: 0 };
+    let nativeVideoWidth = 350;
+    let nativeVideoHeight = 550;
+
+    // Drag Tracking
+    let isMouseDown = false;
+    let hasDragged = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragStartLeft = 0;
+    let dragStartBottom = 0;
+    let dancerStartLeft = 0;
+    let dancerStartBottom = 0;
+
+    // Offscreen Canvas for Ultra-Fast Pixel Alpha Hit-Testing
+    const sampleCanvas = document.createElement('canvas');
+    const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    let lastSampleTime = 0;
+
+    // Dancer Slot Object for Primary Dancer
+    const primarySlot = {
+      slotIdx: 0,
+      container: dancerContainer,
+      video: video,
+      glCanvas: glCanvas,
+      chromaRenderer: null,
+      chromaEnabled: undefined,
+      hasNativeAlpha: undefined,
+      detectedBackdrop: undefined,
+      isRevealed: false,
+      isMuted: false,
+      overlay: document.getElementById('dancer-name-overlay'),
+      pos: dancerPos,
+      get scale() { return currentScale; },
+      set scale(v) { currentScale = v; },
+      get nativeWidth() { return nativeVideoWidth; },
+      set nativeWidth(v) { nativeVideoWidth = v; },
+      get nativeHeight() { return nativeVideoHeight; },
+      set nativeHeight(v) { nativeVideoHeight = v; },
+      get currentIndex() { return currentIndex; },
+      set currentIndex(v) { currentIndex = v; },
+      sampleCanvas: sampleCanvas,
+      sampleCtx: sampleCtx,
+      get lowestFootRelBottom() { return lowestFootRelBottom; },
+      set lowestFootRelBottom(v) { lowestFootRelBottom = v; },
+      get tightBounds() { return tightBounds; },
+      set tightBounds(v) { tightBounds = v; },
+      get cachedSlices() { return cachedSlices; },
+      set cachedSlices(v) { cachedSlices = v; },
+      isIntermission: false
+    };
+
+    function getAllDancerSlots() {
+      return [primarySlot, ...(secondaryDancers || [])];
+    }
+
+    // ========================================================
+    // HARDWARE-ACCELERATED WEBGL CHROMA-KEY ENGINE (MULTI-SLOT)
+    // ========================================================
+    let chromaKeyEnabled = false;
+    let chromaKeyColor = [0.0, 1.0, 0.0]; // normalized RGB
+    let chromaKeyTolerance = 0.25;
+    let chromaKeySmoothness = 0.10;
+    let glAnimFrame = null;
+
+    function hexToRgbNorm(hex) {
+      hex = hex.replace('#', '');
+      if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+      }
+      const num = parseInt(hex, 16);
+      return [
+        ((num >> 16) & 255) / 255.0,
+        ((num >> 8) & 255) / 255.0,
+        (num & 255) / 255.0
+      ];
+    }
+
+    function createChromaRenderer(canvas, videoEl) {
+      if (!canvas || !videoEl) return null;
+      try {
+        const glCtx = canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true, preserveDrawingBuffer: true }) ||
+                      canvas.getContext('experimental-webgl', { premultipliedAlpha: false, alpha: true, preserveDrawingBuffer: true });
+        if (!glCtx) return null;
+
+        const vsSource = `
+          attribute vec2 a_position;
+          attribute vec2 a_texCoord;
+          varying vec2 v_texCoord;
+          void main() {
+            gl_Position = vec4(a_position, 0.0, 1.0);
+            v_texCoord = a_texCoord;
+          }
+        `;
+
+        const fsSource = `
+          precision mediump float;
+          varying vec2 v_texCoord;
+          uniform sampler2D u_video;
+          uniform vec3 u_keyColor;
+          uniform float u_tolerance;
+          uniform float u_smoothness;
+
+          void main() {
+            vec4 color = texture2D(u_video, v_texCoord);
+            float alpha = 1.0;
+
+            // Black / Luma keying (for videos with solid black studio backdrop)
+            if (u_keyColor.r < 0.05 && u_keyColor.g < 0.05 && u_keyColor.b < 0.05) {
+              float maxVal = max(color.r, max(color.g, color.b));
+              float tol = (u_tolerance > 0.0) ? u_tolerance : 0.07;
+              float smooth = (u_smoothness > 0.0) ? u_smoothness : 0.04;
+              alpha = smoothstep(tol, tol + smooth, maxVal);
+            }
+            // Green difference keying with despill
+            else if (u_keyColor.g > 0.5 && u_keyColor.r < 0.45 && u_keyColor.b < 0.45) {
+              float maxRb = max(color.r, color.b);
+              float greenEx = color.g - maxRb;
+
+              // Smoothly key out green background and blended edge fringe
+              alpha = 1.0 - smoothstep(0.04, 0.16, greenEx);
+
+              // High-quality despill: neutralize green spill/bounce on hair and skin
+              if (color.g > maxRb) {
+                color.g = mix(maxRb, (color.r + color.b) * 0.5, 0.5);
+              }
+            } else if (u_keyColor.b > 0.5 && u_keyColor.r < 0.45 && u_keyColor.g < 0.45) {
+              // Blue difference keying
+              float maxRg = max(color.r, color.g);
+              float blueEx = color.b - maxRg;
+              alpha = 1.0 - smoothstep(0.04, 0.16, blueEx);
+              if (color.b > maxRg) {
+                color.b = mix(maxRg, (color.r + color.g) * 0.5, 0.5);
+              }
+            } else {
+              // Generic color Euclidean distance
+              float diff = length(color.rgb - u_keyColor);
+              alpha = smoothstep(u_tolerance, u_tolerance + u_smoothness, diff);
+            }
+
+            gl_FragColor = vec4(color.rgb * alpha, alpha * color.a);
+          }
+        `;
+
+        function compileShader(src, type) {
+          const s = glCtx.createShader(type);
+          glCtx.shaderSource(s, src);
+          glCtx.compileShader(s);
+          return s;
+        }
+
+        const vs = compileShader(vsSource, glCtx.VERTEX_SHADER);
+        const fs = compileShader(fsSource, glCtx.FRAGMENT_SHADER);
+        const prog = glCtx.createProgram();
+        glCtx.attachShader(prog, vs);
+        glCtx.attachShader(prog, fs);
+        glCtx.linkProgram(prog);
+        glCtx.useProgram(prog);
+
+        // Quad geometry
+        const posBuf = glCtx.createBuffer();
+        glCtx.bindBuffer(glCtx.ARRAY_BUFFER, posBuf);
+        glCtx.bufferData(glCtx.ARRAY_BUFFER, new Float32Array([
+          -1, -1,   1, -1,  -1,  1,
+          -1,  1,   1, -1,   1,  1,
+        ]), glCtx.STATIC_DRAW);
+
+        const aPos = glCtx.getAttribLocation(prog, "a_position");
+        glCtx.enableVertexAttribArray(aPos);
+        glCtx.vertexAttribPointer(aPos, 2, glCtx.FLOAT, false, 0, 0);
+
+        const texBuf = glCtx.createBuffer();
+        glCtx.bindBuffer(glCtx.ARRAY_BUFFER, texBuf);
+        glCtx.bufferData(glCtx.ARRAY_BUFFER, new Float32Array([
+          0, 1,   1, 1,   0, 0,
+          0, 0,   1, 1,   1, 0,
+        ]), glCtx.STATIC_DRAW);
+
+        const aTex = glCtx.getAttribLocation(prog, "a_texCoord");
+        glCtx.enableVertexAttribArray(aTex);
+        glCtx.vertexAttribPointer(aTex, 2, glCtx.FLOAT, false, 0, 0);
+
+        const tex = glCtx.createTexture();
+        glCtx.bindTexture(glCtx.TEXTURE_2D, tex);
+        glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_S, glCtx.CLAMP_TO_EDGE);
+        glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_T, glCtx.CLAMP_TO_EDGE);
+        glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MIN_FILTER, glCtx.LINEAR);
+        glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MAG_FILTER, glCtx.LINEAR);
+
+        const uCol = glCtx.getUniformLocation(prog, "u_keyColor");
+        const uTol = glCtx.getUniformLocation(prog, "u_tolerance");
+        const uSmooth = glCtx.getUniformLocation(prog, "u_smoothness");
+
+        return {
+          gl: glCtx,
+          canvas,
+          videoEl,
+          clear() {
+            try {
+              if (canvas && glCtx) {
+                glCtx.viewport(0, 0, canvas.width, canvas.height);
+                glCtx.clearColor(0, 0, 0, 0);
+                glCtx.clear(glCtx.COLOR_BUFFER_BIT);
+              }
+            } catch (e) {}
+          },
+          render(color, tol, smooth) {
+            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+              if (canvas.width !== videoEl.videoWidth || canvas.height !== videoEl.videoHeight) {
+                canvas.width = videoEl.videoWidth || 350;
+                canvas.height = videoEl.videoHeight || 550;
+                glCtx.viewport(0, 0, canvas.width, canvas.height);
+              }
+              glCtx.useProgram(prog);
+              glCtx.uniform3fv(uCol, color);
+              glCtx.uniform1f(uTol, tol);
+              glCtx.uniform1f(uSmooth, smooth);
+              glCtx.bindTexture(glCtx.TEXTURE_2D, tex);
+              glCtx.texImage2D(glCtx.TEXTURE_2D, 0, glCtx.RGBA, glCtx.RGBA, glCtx.UNSIGNED_BYTE, videoEl);
+              glCtx.drawArrays(glCtx.TRIANGLES, 0, 6);
+            }
+          }
+        };
+      } catch (e) {
+        console.error("WebGL Chroma init error:", e);
+        return null;
+      }
+    }
+
+    function ensureChromaRenderLoop() {
+      if (!glAnimFrame) {
+        glAnimFrame = requestAnimationFrame(renderChromaFrame);
+      }
+    }
+
+    function isSlotChromaActive(slot) {
+      if (!slot) return false;
+      if (slot.hasNativeAlpha === true) return false;
+      return !!slot.chromaEnabled;
+    }
+
+    function applyChromaToSlot(slot, enabled) {
+      if (!slot) return;
+      slot.chromaEnabled = enabled;
+      slot.lowestFootRelBottom = 0;
+      if (slot === primarySlot) lowestFootRelBottom = 0;
+      if (enabled && !slot.chromaColor) {
+        const sc = slot.sampleCanvas;
+        const sCtx = slot.sampleCtx;
+        if (sc && sCtx && slot.video && slot.video.readyState >= 2) {
+          try {
+            sCtx.clearRect(0, 0, sc.width, sc.height);
+            sCtx.drawImage(slot.video, 0, 0, sc.width, sc.height);
+            const rawData = sCtx.getImageData(0, 0, sc.width, sc.height).data;
+            const bd = detectSlotBackdrop(rawData);
+            if (bd.color) {
+              slot.chromaColor = bd.color;
+              slot.chromaTolerance = bd.tol;
+              slot.chromaSmoothness = bd.smooth;
+            }
+          } catch (e) {}
+        }
+      }
+      const active = isSlotChromaActive(slot);
+      if (active) {
+        if (!slot.chromaRenderer && slot.glCanvas && slot.video) {
+          slot.chromaRenderer = createChromaRenderer(slot.glCanvas, slot.video);
+        }
+        if (slot.video) slot.video.style.opacity = '0';
+        if (slot.glCanvas) {
+          slot.glCanvas.style.display = 'block';
+          slot.glCanvas.style.opacity = '1';
+        }
+        ensureChromaRenderLoop();
+      } else {
+        if (slot.glCanvas) {
+          slot.glCanvas.style.display = 'none';
+          slot.glCanvas.style.opacity = '0';
+        }
+        if (slot.video && !isStealth && !isDancerSleeping) slot.video.style.opacity = '1';
+      }
+      calculateBoundsForSlot(slot);
+      syncDancerBounds();
+    }
+
+    function renderChromaFrame() {
+      const slots = getAllDancerSlots();
+      let anyActive = false;
+      slots.forEach(slot => {
+        if (isSlotChromaActive(slot)) {
+          anyActive = true;
+          if (!slot.chromaRenderer && slot.glCanvas && slot.video) {
+            slot.chromaRenderer = createChromaRenderer(slot.glCanvas, slot.video);
+          }
+          if (slot.chromaRenderer) {
+            const keyColor = slot.chromaColor || chromaKeyColor;
+            const tol = slot.chromaTolerance !== undefined ? slot.chromaTolerance : chromaKeyTolerance;
+            const smooth = slot.chromaSmoothness !== undefined ? slot.chromaSmoothness : chromaKeySmoothness;
+            slot.chromaRenderer.render(keyColor, tol, smooth);
+          }
+        }
+      });
+      if (anyActive) {
+        glAnimFrame = requestAnimationFrame(renderChromaFrame);
+      } else {
+        glAnimFrame = null;
+      }
+    }
+
+    function setChromaKey(enabled, colorHex, tol, smooth) {
+      chromaKeyEnabled = enabled;
+      if (colorHex) chromaKeyColor = hexToRgbNorm(colorHex);
+      if (tol !== undefined) chromaKeyTolerance = tol;
+      if (smooth !== undefined) chromaKeySmoothness = smooth;
+
+      const slots = getAllDancerSlots();
+      slots.forEach(slot => {
+        slot.chromaEnabled = enabled;
+        applyChromaToSlot(slot, enabled);
+      });
+    }
+
+    function setShowScrubber(enabled) {
+      showScrubberSetting = enabled;
+      if (hoverHud) {
+        hoverHud.classList.toggle('hud-disabled', !showScrubberSetting);
+      }
+      if (btnScrubberToggle) {
+        btnScrubberToggle.classList.toggle('active-indicator', showScrubberSetting);
+      }
+    }
+
+    function formatTime(secs) {
+      if (isNaN(secs) || secs < 0) return '0:00';
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    let lastTimeSyncTimestamp = 0;
+    function updateHudTime() {
+      if (!isScrubbing && video.duration) {
+        const pct = (video.currentTime / video.duration) * 100;
+        hudScrubber.value = pct;
+        const now = Date.now();
+        if (now - lastTimeSyncTimestamp > 350) {
+          lastTimeSyncTimestamp = now;
+          ipcRenderer.send('dancer-state-sync', { progress: pct });
+        }
+      }
+      hudTime.innerText = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+
+      // Show Duration / Rotation Limit Check
+      if (!isDancerSleeping && showDurationLimit > 0 && video.duration && video.currentTime >= showDurationLimit * 60) {
+        if (!isIntermission) {
+          isIntermission = true;
+          video.pause();
+          handleDancerEnd(dancerContainer, video, () => {
+            isIntermission = false;
+            if (!isDancerSleeping) {
+              if (userQueue.length > 0) playUserQueueNext();
+              else if (autoAdvanceEnabled) playNextVideo();
+            }
+          });
+        }
+      }
+    }
+
+    video.addEventListener('timeupdate', updateHudTime);
+
+    hudScrubber.addEventListener('input', () => {
+      isScrubbing = true;
+      if (video.duration) {
+        const t = (hudScrubber.value / 100) * video.duration;
+        hudTime.innerText = `${formatTime(t)} / ${formatTime(video.duration)}`;
+      }
+    });
+
+    hudScrubber.addEventListener('change', () => {
+      if (video.duration) {
+        video.currentTime = (hudScrubber.value / 100) * video.duration;
+      }
+      isScrubbing = false;
+    });
+
+    hudPlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePlay();
+    });
+
+    const speedOptions = [0.75, 1.0, 1.25, 1.5, 2.0];
+    let currentSpeedIdx = 1;
+    hudSpeedBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentSpeedIdx = (currentSpeedIdx + 1) % speedOptions.length;
+      const spd = speedOptions[currentSpeedIdx];
+      video.playbackRate = spd;
+      hudSpeedBtn.innerText = `${spd}x`;
+    });
+
+    hudLoopBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      loopSingleEnabled = !loopSingleEnabled;
+      hudLoopBtn.classList.toggle('active', loopSingleEnabled);
+      video.loop = loopSingleEnabled || !autoAdvanceEnabled;
+      hudLoopBtn.title = loopSingleEnabled ? "Looping Current Model" : "Continuous Playlist";
+    });
+
+    function getFavoriteTargetSlot() {
+      return activeWheelTarget || primarySlot;
+    }
+
+    function isCurrentModelFavorite() {
+      const slot = getFavoriteTargetSlot();
+      const idx = (slot && slot.currentIndex !== undefined) ? slot.currentIndex : currentIndex;
+      if (!videos[idx]) return false;
+      const p = videos[idx].fullPath;
+      return favoritesList.includes(p);
+    }
+
+    function updateHeartIconUI() {
+      if (!wheelHeartIcon || !btnFav) return;
+      const isFav = isCurrentModelFavorite();
+      btnFav.classList.toggle('active-indicator', isFav);
+      wheelHeartIcon.setAttribute('fill', isFav ? '#fae19c' : 'none');
+      wheelHeartIcon.setAttribute('stroke', isFav ? '#fae19c' : 'currentColor');
+    }
+
+    function toggleFavoriteCurrent() {
+      const slot = getFavoriteTargetSlot();
+      const idx = (slot && slot.currentIndex !== undefined) ? slot.currentIndex : currentIndex;
+      if (!videos[idx]) return;
+      const p = videos[idx].fullPath;
+      ipcRenderer.send('toggle-favorite', p);
+    }
+
+    btnFav.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavoriteCurrent();
+    });
+
+    if (btnScrubberToggle) {
+      btnScrubberToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setShowScrubber(!showScrubberSetting);
+        ipcRenderer.send('update-setting-scrubber', showScrubberSetting);
+      });
+    }
+
+    function toggleStealth() {
+      isStealth = !isStealth;
+      const slots = getAllDancerSlots();
+      if (isStealth) {
+        preStealthOpacity = currentOpacity;
+        closeWheel();
+        closePlaylistDrawer();
+        slots.forEach(s => {
+          s.preStealthPaused = s.video ? s.video.paused : true;
+          if (s.video && !s.preStealthPaused) s.video.pause();
+          if (s.container) {
+            s.container.style.transition = 'opacity 0.25s ease';
+            s.container.style.opacity = '0';
+          }
+        });
+        preStealthPaused = primarySlot.preStealthPaused;
+        ipcRenderer.send('sync-dancer-bounds', { x: -99999, yBottom: -99999, width: 0, height: 0, slices: [] });
+        ipcRenderer.send('set-click-through', true);
+      } else {
+        slots.forEach(s => {
+          if (s.container && !s.hiddenByZoom) {
+            s.container.style.opacity = preStealthOpacity.toString();
+            if (s.video && !s.preStealthPaused) s.video.play().catch(() => {});
+          }
+        });
+        setTimeout(() => {
+          slots.forEach(s => {
+            if (s.container) s.container.style.transition = 'none';
+          });
+          syncDancerBounds();
+        }, 260);
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'h' || e.key === 'H'))) {
+        e.preventDefault();
+        toggleStealth();
+      }
+    });
+
+    let lowestFootRelBottom = 0;
+
+    function getSlotFloorTargetBottom(slot = primarySlot, scale = (slot && slot.scale !== undefined ? slot.scale : currentScale)) {
+      const baseFloor = dockSnapEnabled ? 70 : 0;
+      const nativeH = slot ? (slot.nativeHeight || 550) : nativeVideoHeight;
+      const fullH = Math.round(nativeH * scale);
+      const footRel = slot ? (slot.lowestFootRelBottom || 0) : lowestFootRelBottom;
+      const bounds = slot ? (slot.tightBounds || tightBounds) : tightBounds;
+      const relFoot = (footRel > 0.1 && footRel < 0.995)
+        ? footRel
+        : ((bounds && bounds.relBottom > 0.1 && bounds.relBottom < 0.995) ? bounds.relBottom : 1.0);
+
+      if (relFoot < 0.995 && fullH > 0) {
+        const footGapPx = Math.max(0, Math.round(fullH * (1.0 - relFoot)));
+        // Clamp to at most 35% of video height so bust/waist shots aren't pushed completely down
+        const clampedGap = Math.min(footGapPx, Math.round(fullH * 0.35));
+        return baseFloor - clampedGap;
+      }
+      return baseFloor;
+    }
+
+    function getFloorTargetBottom(scale = currentScale) {
+      return getSlotFloorTargetBottom(primarySlot, scale);
+    }
+
+    function animateSlotToFloor(slot) {
+      if (!slot || !slot.container) return;
+      slot.container.style.transition = 'bottom 0.45s cubic-bezier(0.25, 1, 0.5, 1)';
+      const slotScale = slot && slot.scale !== undefined ? slot.scale : currentScale;
+      slot.pos.bottom = getSlotFloorTargetBottom(slot, slotScale);
+      slot.container.style.bottom = `${slot.pos.bottom}px`;
+      syncDancerBounds();
+
+      setTimeout(() => {
+        if (slot && slot.container) {
+          slot.container.style.transition = 'none';
+        }
+        syncDancerBounds();
+      }, 460);
+    }
+
+    async function init() {
+      // Position initially near the bottom center of the display
+      dancerPos.left = Math.max(50, Math.floor((window.innerWidth - 350) / 2));
+      dancerPos.bottom = getFloorTargetBottom();
+      updateDancerLayout();
+
+      // Load persisted settings
+      try {
+        const settings = await ipcRenderer.invoke('get-settings');
+        if (settings) {
+          if (settings.scale) currentScale = Math.max(0.05, settings.scale);
+          if (settings.opacity) {
+            currentOpacity = settings.opacity;
+            dancerContainer.style.opacity = currentOpacity;
+          }
+          if (settings.floorSnap !== undefined) {
+            snapFloorEnabled = settings.floorSnap;
+            btnAutoFloor.classList.toggle('active-indicator', snapFloorEnabled);
+          }
+          if (settings.dockSnap !== undefined) {
+            dockSnapEnabled = settings.dockSnap;
+          }
+          if (settings.showScrubber !== undefined) {
+            setShowScrubber(settings.showScrubber);
+          }
+          if (settings.shuffle !== undefined) {
+            shuffleEnabled = settings.shuffle;
+          }
+          if (settings.loopSingle !== undefined) {
+            loopSingleEnabled = settings.loopSingle;
+            hudLoopBtn.classList.toggle('active', loopSingleEnabled);
+          }
+          if (settings.volume !== undefined) {
+            currentVolume = settings.volume;
+          }
+          if (settings.muted !== undefined) {
+            currentMuted = settings.muted;
+          }
+          video.volume = currentVolume;
+          video.muted = currentMuted;
+          if (settings.favorites) {
+            favoritesList = settings.favorites;
+          }
+          if (settings.shadow !== undefined) {
+            dancerContainer.style.filter = settings.shadow ? 'drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45))' : 'none';
+          }
+          if (settings.autoAdvance !== undefined) {
+            autoAdvanceEnabled = settings.autoAdvance;
+            video.loop = loopSingleEnabled || !autoAdvanceEnabled;
+          }
+          if (settings.chromaKeyEnabled || settings.chromaKeyColor) {
+            setChromaKey(
+              !!settings.chromaKeyEnabled,
+              settings.chromaKeyColor || '#00FF00',
+              settings.chromaKeyTolerance || 0.25,
+              settings.chromaKeySmoothness || 0.10
+            );
+          }
+          if (settings.maxDancers !== undefined) maxDancers = Math.max(1, Math.min(10, settings.maxDancers));
+          if (settings.allowDuplicateShows !== undefined) allowDuplicateShows = settings.allowDuplicateShows;
+          if (settings.intermissionDelay !== undefined) intermissionDelay = settings.intermissionDelay;
+          if (settings.showDurationLimit !== undefined) showDurationLimit = settings.showDurationLimit;
+          if (settings.showModelName !== undefined) showModelName = settings.showModelName;
+          if (settings.preventUpscale !== undefined) preventUpscale = settings.preventUpscale;
+          if (settings.leftClickAction) leftClickAction = settings.leftClickAction;
+          if (settings.zoomScale !== undefined) zoomScale = settings.zoomScale;
+          if (settings.hideOthersOnZoom !== undefined) hideOthersOnZoom = settings.hideOthersOnZoom;
+          if (Array.isArray(settings.customPlaylists)) customPlaylists = settings.customPlaylists;
+          if (Array.isArray(settings.slotLayouts) && settings.slotLayouts.length > 0) {
+            savedSlotLayouts = settings.slotLayouts;
+            const pLayout = savedSlotLayouts[0];
+            if (pLayout && typeof pLayout.scale === 'number') {
+              currentScale = Math.max(0.05, Math.min(2.2, pLayout.scale));
+            }
+            if (pLayout && typeof pLayout.left === 'number') {
+              const clampedL = Math.max(-100, Math.min(window.innerWidth - 80, Math.round(pLayout.left)));
+              dancerPos.left = clampedL;
+              updateDancerLayout();
+            }
+          }
+          if (settings.stageOverlay) setStageOverlayMode(settings.stageOverlay);
+          if (settings.spatialTheme) {
+            setSpatialTheme(settings.spatialTheme, {
+              bg: settings.customThemeBg,
+              gradient: settings.customThemeGradient,
+              useGradient: settings.customThemeUseGradient,
+              accent: settings.customThemeAccent,
+              text: settings.customThemeText
+            });
+          }
+        }
+      } catch (e) {}
+
+      const result = await ipcRenderer.invoke('get-videos');
+      if (result.error || !result.videos || result.videos.length === 0) {
+        if (wheelModelName) wheelModelName.innerText = 'No videos found';
+        return;
+      }
+
+      videos = result.videos;
+      renderPlaylist();
+      if (!isDancerSleeping) {
+        playVideo(0, true);
+      }
+      syncMultiDancerSlots();
+    }
+
+    async function handleReloadVideos() {
+      const result = await ipcRenderer.invoke('get-videos');
+      if (result.error || !result.videos || result.videos.length === 0) {
+        videos = [];
+        if (wheelModelName) wheelModelName.innerText = 'No videos found';
+        renderPlaylist();
+        return;
+      }
+
+      const prevVideos = videos;
+      const curItem = prevVideos && prevVideos[currentIndex];
+      videos = result.videos;
+      renderPlaylist();
+
+      let matchIdx = -1;
+      if (curItem) {
+        const p = curItem.fullPath || curItem.path;
+        matchIdx = videos.findIndex(v => (v.fullPath && v.fullPath === p) || (v.path && v.path === p));
+      }
+
+      if (matchIdx !== -1) {
+        // Current playing video is still in the library - seamlessly preserve it!
+        currentIndex = matchIdx;
+        updatePlaylistHighlight();
+      } else {
+        // Current video was in the removed folder
+        currentIndex = 0;
+        const item = videos[0];
+
+        // If the engine is OFF (dancer is sleeping), NEVER wake or auto-play!
+        if (isDancerSleeping) {
+          console.log('[handleReloadVideos] Engine is OFF / Dancer is sleeping. Not playing.');
+          if (item) {
+            const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(item.fullPath) : `file://${item.fullPath}`;
+            video.src = formattedUrl;
+            video.pause();
+          }
+          return;
+        }
+
+        // If the player was paused, keep it paused with the new video loaded
+        if (video.paused) {
+          console.log('[handleReloadVideos] Player was paused. Updating video without playing.');
+          if (item) {
+            const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(item.fullPath) : `file://${item.fullPath}`;
+            video.src = formattedUrl;
+            video.pause();
+            updatePlayButtonUI(false);
+          }
+          return;
+        }
+
+        // Dancer is active and was playing -> smoothly transition to next available video
+        playVideo(0, true);
+      }
+
+      // Secondary dancers handling
+      if (secondaryDancers && secondaryDancers.length > 0) {
+        secondaryDancers.forEach(sd => {
+          if (videos.length === 0) return;
+          const sdItem = sd.currentIndex < videos.length ? videos[sd.currentIndex] : null;
+          if (!sdItem) {
+            sd.currentIndex = 0;
+            if (!isDancerSleeping && !sd.video.paused) {
+              playSecondaryVideo(sd, 0, true);
+            } else {
+              const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(videos[0].fullPath) : `file://${videos[0].fullPath}`;
+              sd.video.src = formattedUrl;
+              sd.video.pause();
+            }
+          }
+        });
+      }
+    }
+
+    function playUserQueueNext() {
+      if (isDancerSleeping) return false;
+      if (userQueue.length > 0) {
+        const nextItem = userQueue.shift();
+        ipcRenderer.send('sync-user-queue', userQueue);
+        const targetPath = nextItem.fullPath || nextItem.path;
+        const idx = videos.findIndex(v => (v.fullPath && v.fullPath === targetPath) || (v.path && v.path === targetPath));
+        if (idx !== -1) {
+          playVideo(idx, !isDancerSleeping);
+        } else if (targetPath) {
+          playCustomVideoPath(targetPath, !isDancerSleeping);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function playNextVideo() {
+      if (isDancerSleeping) return;
+      if (playUserQueueNext()) return;
+      if (videos.length === 0) return;
+      if (shuffleEnabled && videos.length > 1) {
+        let nextIdx;
+        do {
+          nextIdx = Math.floor(Math.random() * videos.length);
+        } while (nextIdx === currentIndex);
+        playVideo(nextIdx, !isDancerSleeping);
+      } else {
+        playVideo(currentIndex + 1, !isDancerSleeping);
+      }
+    }
+
+    function resetSlotVisualsForNewVideo(slot) {
+      if (!slot) return;
+      slot.isRevealed = false;
+      slot.hasNativeAlpha = undefined;
+      slot.chromaEnabled = undefined;
+      slot.chromaColor = undefined;
+      slot.chromaTolerance = undefined;
+      slot.chromaSmoothness = undefined;
+      slot.detectedBackdrop = undefined;
+      slot.lowestFootRelBottom = 0;
+      slot.footWindow = [];
+
+      // Hold invisible during source loading so zero raw or old frames leak onto screen
+      if (slot.video) slot.video.style.opacity = '0';
+      if (slot.glCanvas) {
+        slot.glCanvas.style.opacity = '0';
+        slot.glCanvas.style.display = 'none';
+        if (slot.chromaRenderer && slot.chromaRenderer.clear) {
+          slot.chromaRenderer.clear();
+        }
+      }
+    }
+
+    function scheduleEarlyReveal(slot) {
+      if (!slot) return;
+      let frameCount = 0;
+      function poll() {
+        if (!slot || slot.isRevealed || frameCount++ > 60) return;
+        if (slot.video && slot.video.videoWidth > 0 && slot.video.readyState >= 2) {
+          prepareAndRevealSlot(slot);
+        } else {
+          requestAnimationFrame(poll);
+        }
+      }
+      requestAnimationFrame(poll);
+    }
+
+    function playVideo(index, forceWake = false) {
+      if (isDancerSleeping) {
+        if (!forceWake) {
+          if (index < 0) index = videos.length - 1;
+          if (index >= videos.length) index = 0;
+          currentIndex = index;
+          return;
+        }
+        wakeDancer();
+      }
+      resetSlotVisualsForNewVideo(primarySlot);
+      lowestFootRelBottom = 0;
+      tightBounds = { relLeft: 0.30, relRight: 0.70, relTop: 0.05, relBottom: 0.98 };
+      if (index < 0) index = videos.length - 1;
+      if (index >= videos.length) index = 0;
+      currentIndex = index;
+
+      const item = videos[currentIndex];
+      recordRecentShow(item);
+      if (typeof isElementOpen === 'function' && typeof playlistDrawer !== 'undefined' && isElementOpen(playlistDrawer)) {
+        renderPlaylist(searchInput ? searchInput.value : '');
+      }
+      const modelName = item.modelName || 'Lotus';
+      const showName = item.costume || (item.folderName && item.folderName !== 'Studio' ? item.folderName : '') || '';
+      const displayName = `${modelName} ${showName ? '(' + showName + ')' : ''}`;
+      if (wheelModelName) wheelModelName.innerText = displayName;
+      showDancerBadge(dancerContainer, modelName, showName);
+
+      ipcRenderer.send('dancer-state-sync', {
+        currentIndex,
+        modelName: item.modelName,
+        isPlaying: true,
+        scale: currentScale,
+        floorSnap: snapFloorEnabled,
+        slotPlaying: getSlotPlayingSummary()
+      });
+
+      const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(item.fullPath) : `file://${item.fullPath}`;
+      console.log('Setting video.src to:', formattedUrl);
+      video.src = formattedUrl;
+      video.muted = primarySlot.isMuted !== undefined ? primarySlot.isMuted : currentMuted;
+      video.volume = currentVolume;
+      video.play()
+        .then(() => {
+          console.log('Video playback started:', item.modelName);
+          scheduleEarlyReveal(primarySlot);
+        })
+        .catch(e => console.error('Play error:', e));
+      scheduleEarlyReveal(primarySlot);
+      updatePlayButtonUI(true);
+
+      updatePlaylistHighlight();
+      updateHeartIconUI();
+    }
+
+    // When video metadata loads, update container dimensions to match aspect ratio exactly!
+    video.addEventListener('loadedmetadata', () => {
+      nativeVideoWidth = video.videoWidth || 350;
+      nativeVideoHeight = video.videoHeight || 550;
+
+      // Sample canvas maintains exact aspect ratio
+      sampleCanvas.width = 140;
+      sampleCanvas.height = Math.round(140 * (nativeVideoHeight / nativeVideoWidth));
+
+      if (snapFloorEnabled) {
+        dancerPos.bottom = getFloorTargetBottom();
+      }
+      updateDancerLayout();
+      if (video.readyState >= 2) {
+        prepareAndRevealSlot(primarySlot);
+      }
+    });
+
+    video.addEventListener('loadeddata', () => {
+      prepareAndRevealSlot(primarySlot);
+      setTimeout(calculateTightBounds, 50);
+    });
+
+    video.addEventListener('canplay', () => {
+      prepareAndRevealSlot(primarySlot);
+    });
+
+    video.addEventListener('error', (e) => {
+      console.error('Video error event:', video.error ? `${video.error.code} - ${video.error.message}` : 'unknown');
+    });
+
+    video.addEventListener('playing', () => {
+      prepareAndRevealSlot(primarySlot);
+      console.log('Video playing event fired! Width:', video.videoWidth, 'Height:', video.videoHeight);
+      setTimeout(calculateTightBounds, 50);
+      setTimeout(calculateTightBounds, 200);
+      if (!window._boundsInterval) {
+        window._boundsInterval = setInterval(calculateTightBounds, 500);
+      }
+    });
+
+    const NUM_SLICES = 32;
+    let cachedSlices = [];
+    let tightBounds = { relLeft: 0.30, relRight: 0.70, relTop: 0.05, relBottom: 0.98 };
+
+    function applyChromaToSampleCtx(ctx, w, h, slot) {
+      try {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const keyColor = (slot && slot.chromaColor) || chromaKeyColor;
+        const tol = (slot && slot.chromaTolerance !== undefined) ? slot.chromaTolerance : chromaKeyTolerance;
+        const smooth = (slot && slot.chromaSmoothness !== undefined) ? slot.chromaSmoothness : chromaKeySmoothness;
+
+        const kr = keyColor[0];
+        const kg = keyColor[1];
+        const kb = keyColor[2];
+        const isBlack = (kr < 0.05 && kg < 0.05 && kb < 0.05);
+        const isGreen = (kg > 0.5 && kr < 0.45 && kb < 0.45);
+        const isBlue = (kb > 0.5 && kr < 0.45 && kg < 0.45);
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+
+          if (isBlack) {
+            const maxVal = Math.max(r, Math.max(g, b)) / 255.0;
+            const t = tol > 0 ? tol : 0.08;
+            const sm = smooth > 0 ? smooth : 0.04;
+            let aFactor = 0.0;
+            if (maxVal >= t + sm) {
+              aFactor = 1.0;
+            } else if (maxVal > t) {
+              const p = (maxVal - t) / sm;
+              aFactor = p * p * (3.0 - 2.0 * p);
+            }
+            data[i + 3] = Math.round(data[i + 3] * aFactor);
+          } else if (isGreen) {
+            const maxRb = Math.max(r, b);
+            const greenEx = (g - maxRb) / 255.0;
+            let aFactor = 1.0;
+            if (greenEx >= 0.16) {
+              aFactor = 0.0;
+            } else if (greenEx > 0.04) {
+              const t = (greenEx - 0.04) / (0.16 - 0.04);
+              aFactor = 1.0 - (t * t * (3.0 - 2.0 * t));
+            }
+            data[i + 3] = Math.round(data[i + 3] * aFactor);
+          } else if (isBlue) {
+            const maxRg = Math.max(r, g);
+            const blueEx = (b - maxRg) / 255.0;
+            let aFactor = 1.0;
+            if (blueEx >= 0.16) {
+              aFactor = 0.0;
+            } else if (blueEx > 0.04) {
+              const t = (blueEx - 0.04) / (0.16 - 0.04);
+              aFactor = 1.0 - (t * t * (3.0 - 2.0 * t));
+            }
+            data[i + 3] = Math.round(data[i + 3] * aFactor);
+          } else {
+            const rNorm = r / 255.0;
+            const gNorm = g / 255.0;
+            const bNorm = b / 255.0;
+            const dr = rNorm - kr;
+            const dg = gNorm - kg;
+            const db = bNorm - kb;
+            const diff = Math.sqrt(dr * dr + dg * dg + db * db);
+
+            let aFactor = 0.0;
+            if (diff >= tol + smooth) {
+              aFactor = 1.0;
+            } else if (diff > tol) {
+              const t = (diff - tol) / smooth;
+              aFactor = t * t * (3.0 - 2.0 * t);
+            }
+            data[i + 3] = Math.round(data[i + 3] * aFactor);
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch (e) {}
+    }
+
+    function detectSlotBackdrop(rawData, w = 140, h = 220) {
+      if (!rawData || rawData.length === 0) return { type: 'opaque' };
+
+      // 1. Check for native alpha channel (e.g. Apple HEVC with alpha or WebM VP8/VP9 alpha)
+      let transparentSamples = 0;
+      for (let p = 3; p < rawData.length; p += 16) {
+        if (rawData[p] < 180) transparentSamples++;
+      }
+      const totalQuarterSamples = Math.floor(rawData.length / 16);
+      if (transparentSamples > totalQuarterSamples * 0.005) {
+        return { type: 'alpha' };
+      }
+
+      // 2. Sample perimeter border pixels (Top 10%, Left 8%, Right 8%)
+      let perimCount = 0;
+      let pGreen = 0;
+      let pBlack = 0;
+      let pBlue = 0;
+      let sumR = 0, sumG = 0, sumB = 0;
+      const pSamples = [];
+
+      const topLimit = Math.floor(h * 0.10);
+      const leftLimit = Math.floor(w * 0.08);
+      const rightLimit = Math.floor(w * 0.92);
+
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
+          const isPerim = (y < topLimit) || (x < leftLimit) || (x > rightLimit);
+          if (isPerim) {
+            const idx = (y * w + x) * 4;
+            const r = rawData[idx];
+            const g = rawData[idx + 1];
+            const b = rawData[idx + 2];
+            perimCount++;
+            sumR += r;
+            sumG += g;
+            sumB += b;
+            pSamples.push(r, g, b);
+
+            if (g > 95 && g > r * 1.25 + 15 && g > b * 1.25 + 15) {
+              pGreen++;
+            } else if (b > 95 && b > r * 1.25 + 15 && b > g * 1.25 + 15) {
+              pBlue++;
+            } else if (r < 28 && g < 28 && b < 28 && Math.abs(r - g) < 12 && Math.abs(g - b) < 12) {
+              pBlack++;
+            }
+          }
+        }
+      }
+
+      if (perimCount === 0) return { type: 'opaque' };
+
+      const greenRatio = pGreen / perimCount;
+      const blackRatio = pBlack / perimCount;
+      const blueRatio = pBlue / perimCount;
+
+      if (greenRatio > 0.40) {
+        return { type: 'green', color: [0.0, 1.0, 0.0], tol: 0.15, smooth: 0.08 };
+      }
+      if (blackRatio > 0.45) {
+        return { type: 'black', color: [0.0, 0.0, 0.0], tol: 0.08, smooth: 0.04 };
+      }
+      if (blueRatio > 0.40) {
+        return { type: 'blue', color: [0.0, 0.0, 1.0], tol: 0.15, smooth: 0.08 };
+      }
+
+      // 3. Check for uniform custom studio backdrop (e.g. solid white, magenta/pink, cyan, gray cyclorama)
+      const avgR = sumR / perimCount;
+      const avgG = sumG / perimCount;
+      const avgB = sumB / perimCount;
+
+      let varSum = 0;
+      for (let i = 0; i < pSamples.length; i += 3) {
+        const dr = pSamples[i] - avgR;
+        const dg = pSamples[i + 1] - avgG;
+        const db = pSamples[i + 2] - avgB;
+        varSum += dr * dr + dg * dg + db * db;
+      }
+      const stdDev = Math.sqrt(varSum / (3 * perimCount));
+
+      if (stdDev < 16.0) {
+        const normR = avgR / 255.0;
+        const normG = avgG / 255.0;
+        const normB = avgB / 255.0;
+        if (avgR < 32 && avgG < 32 && avgB < 32) {
+          return { type: 'black', color: [0.0, 0.0, 0.0], tol: 0.08, smooth: 0.04 };
+        }
+        return {
+          type: 'custom',
+          color: [parseFloat(normR.toFixed(3)), parseFloat(normG.toFixed(3)), parseFloat(normB.toFixed(3))],
+          tol: 0.18,
+          smooth: 0.08
+        };
+      }
+
+      return { type: 'opaque' };
+    }
+
+    function prepareAndRevealSlot(slot) {
+      if (!slot || slot.isRevealed) return;
+      if (!slot.video || slot.video.videoWidth <= 0 || slot.video.readyState < 2) return;
+
+      const sc = slot.sampleCanvas;
+      const sCtx = slot.sampleCtx;
+      if (!sc || !sCtx) return;
+
+      const nativeW = slot.video.videoWidth || slot.nativeWidth || 350;
+      const nativeH = slot.video.videoHeight || slot.nativeHeight || 550;
+      sc.width = 140;
+      sc.height = Math.round(140 * (nativeH / nativeW));
+
+      try {
+        sCtx.clearRect(0, 0, sc.width, sc.height);
+        sCtx.drawImage(slot.video, 0, 0, sc.width, sc.height);
+        const rawData = sCtx.getImageData(0, 0, sc.width, sc.height).data;
+
+        // Auto-detect backdrop if not manually set
+        if (slot.hasNativeAlpha === undefined || slot.chromaEnabled === undefined) {
+          const bd = detectSlotBackdrop(rawData, sc.width, sc.height);
+          slot.detectedBackdrop = bd.type;
+
+          if (bd.type === 'alpha') {
+            slot.hasNativeAlpha = true;
+            slot.chromaEnabled = false;
+            console.log(`[Slot ${slot.slotIdx}] Auto-detected Native Alpha channel! Bypassing WebGL Chroma Key.`);
+          } else if (bd.type === 'green' || bd.type === 'black' || bd.type === 'blue' || bd.type === 'custom') {
+            slot.hasNativeAlpha = false;
+            slot.chromaEnabled = true;
+            slot.chromaColor = bd.color;
+            slot.chromaTolerance = bd.tol;
+            slot.chromaSmoothness = bd.smooth;
+            console.log(`[Slot ${slot.slotIdx}] Auto-detected ${bd.type} backdrop! Key color:`, bd.color, `tol: ${bd.tol}, smooth: ${bd.smooth}`);
+          } else {
+            slot.hasNativeAlpha = false;
+            slot.chromaEnabled = false;
+            console.log(`[Slot ${slot.slotIdx}] Auto-detected Opaque/Complex backdrop. Showing raw video.`);
+          }
+        }
+
+        const isChroma = isSlotChromaActive(slot);
+        if (isChroma) {
+          if (!slot.chromaRenderer && slot.glCanvas && slot.video) {
+            slot.chromaRenderer = createChromaRenderer(slot.glCanvas, slot.video);
+          }
+          if (slot.chromaRenderer) {
+            const keyCol = slot.chromaColor || chromaKeyColor;
+            const tol = slot.chromaTolerance !== undefined ? slot.chromaTolerance : chromaKeyTolerance;
+            const smooth = slot.chromaSmoothness !== undefined ? slot.chromaSmoothness : chromaKeySmoothness;
+            // Pre-render frame 0 to the WebGL canvas before making it visible
+            slot.chromaRenderer.render(keyCol, tol, smooth);
+          }
+          if (slot.video) slot.video.style.opacity = '0';
+          if (slot.glCanvas) {
+            slot.glCanvas.style.display = 'block';
+            slot.glCanvas.style.opacity = '1';
+          }
+          ensureChromaRenderLoop();
+        } else {
+          if (slot.glCanvas) {
+            slot.glCanvas.style.display = 'none';
+            slot.glCanvas.style.opacity = '0';
+          }
+          if (slot.video && !isStealth && !isDancerSleeping) {
+            slot.video.style.opacity = '1';
+          }
+        }
+
+        slot.isRevealed = true;
+        calculateBoundsForSlot(slot);
+        syncDancerBounds();
+      } catch (e) {
+        console.error(`[Slot ${slot.slotIdx}] prepareAndRevealSlot error:`, e);
+      }
+    }
+
+    function calculateBoundsForSlot(slot) {
+      if (isDancerSleeping || isStealth) return;
+      if (!slot || !slot.video || slot.video.videoWidth <= 0 || slot.video.readyState < 2) return;
+      if (!slot.isRevealed) {
+        prepareAndRevealSlot(slot);
+        if (!slot.isRevealed) return;
+      }
+      const sc = slot.sampleCanvas;
+      const sCtx = slot.sampleCtx;
+      if (!sc || !sCtx || sc.width <= 0 || sc.height <= 0) return;
+
+      try {
+        sCtx.clearRect(0, 0, sc.width, sc.height);
+        sCtx.drawImage(slot.video, 0, 0, sc.width, sc.height);
+
+        const slotChroma = isSlotChromaActive(slot);
+        if (slotChroma) {
+          applyChromaToSampleCtx(sCtx, sc.width, sc.height, slot);
+        }
+
+        const imgData = sCtx.getImageData(0, 0, sc.width, sc.height).data;
+        const w = sc.width;
+        const h = sc.height;
+        let minX = w, maxX = 0, minY = h, maxY = 0;
+        let count = 0;
+
+        const sliceMins = new Array(NUM_SLICES).fill(w);
+        const sliceMaxs = new Array(NUM_SLICES).fill(-1);
+        const sliceH = h / NUM_SLICES;
+        const rowCounts = new Array(h).fill(0);
+
+        // Ignore extreme horizontal edge artifacts (outer 4%) and bottom border noise
+        for (let y = 0; y < h - 2; y += 2) {
+          const sIdx = Math.min(NUM_SLICES - 1, Math.floor(y / sliceH));
+          for (let x = 0; x < w; x += 2) {
+            const alpha = imgData[(y * w + x) * 4 + 3];
+            if (alpha > 35) {
+              count++;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (x > w * 0.04 && x < w * 0.96) {
+                rowCounts[y]++;
+              }
+
+              if (x < sliceMins[sIdx]) sliceMins[sIdx] = x;
+              if (x > sliceMaxs[sIdx]) sliceMaxs[sIdx] = x;
+            }
+          }
+        }
+
+        // Find true feet row: require at least 3 sampled opaque pixels in the row to filter compression noise
+        for (let y = h - 3; y >= 0; y -= 2) {
+          if (rowCounts[y] >= 3) {
+            maxY = y;
+            break;
+          }
+        }
+
+        if (count > 20 && maxY > 0) {
+          const detectedFoot = Math.min(1.0, (maxY + 1) / h);
+
+          // Rolling 2-second foot window to adapt when dancer moves up/back while ignoring kicks
+          if (!slot.footWindow) slot.footWindow = [];
+          slot.footWindow.push(detectedFoot);
+          if (slot.footWindow.length > 18) {
+            slot.footWindow.shift();
+          }
+
+          const windowLowest = Math.max(...slot.footWindow);
+
+          if (!slot.lowestFootRelBottom || slot.lowestFootRelBottom === 0) {
+            slot.lowestFootRelBottom = detectedFoot;
+          } else if (windowLowest > slot.lowestFootRelBottom) {
+            // Fast grounding when stepping down / forward
+            slot.lowestFootRelBottom = windowLowest;
+          } else {
+            // Smooth adaptive tracking when dancer moves up or steps backward into the background
+            slot.lowestFootRelBottom = slot.lowestFootRelBottom * 0.88 + windowLowest * 0.12;
+          }
+
+          if (slot === primarySlot) {
+            lowestFootRelBottom = slot.lowestFootRelBottom;
+          }
+
+          if (snapFloorEnabled && (!isMouseDown || draggedSlot !== slot)) {
+            const targetB = getSlotFloorTargetBottom(slot, slot && slot.scale !== undefined ? slot.scale : currentScale);
+            if (Math.abs(slot.pos.bottom - targetB) > 1) {
+              slot.pos.bottom = targetB;
+              slot.container.style.transition = 'bottom 0.3s ease-out';
+              slot.container.style.bottom = `${slot.pos.bottom}px`;
+              if (slot._boundsTransitionTimer) clearTimeout(slot._boundsTransitionTimer);
+              slot._boundsTransitionTimer = setTimeout(() => {
+                if (slot.container && (!isMouseDown || draggedSlot !== slot)) {
+                  slot.container.style.transition = 'none';
+                }
+              }, 320);
+            }
+          }
+
+          slot.tightBounds = {
+            relLeft: Math.max(0, (minX - 3) / w),
+            relRight: Math.min(1, (maxX + 3) / w),
+            relTop: Math.max(0, (minY - 3) / h),
+            relBottom: slot.lowestFootRelBottom
+          };
+
+          const sliceList = [];
+          for (let i = 0; i < NUM_SLICES; i++) {
+            if (sliceMaxs[i] >= sliceMins[i]) {
+              const relMin = Math.max(0, (sliceMins[i] - 2) / w);
+              const relMax = Math.min(1, (sliceMaxs[i] + 2) / w);
+              sliceList.push([parseFloat(relMin.toFixed(4)), parseFloat(relMax.toFixed(4))]);
+            } else {
+              sliceList.push([-1.0, -1.0]);
+            }
+          }
+          slot.cachedSlices = sliceList;
+          if (slot === primarySlot) {
+            tightBounds = slot.tightBounds;
+            cachedSlices = sliceList;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function calculateTightBounds() {
+      if (isDancerSleeping || isStealth) return;
+      getAllDancerSlots().forEach(slot => calculateBoundsForSlot(slot));
+      syncDancerBounds();
+    }
+
+    function getSlotPlayingSummary() {
+      const slots = getAllDancerSlots();
+      return slots.map((slot, idx) => {
+        const vIdx = (idx === 0) ? currentIndex : (slot.currentIndex !== undefined ? slot.currentIndex : -1);
+        const item = (videos && vIdx >= 0 && vIdx < videos.length) ? videos[vIdx] : null;
+        return {
+          slot: idx,
+          index: vIdx,
+          modelName: item ? (item.modelName || 'Lotus') : 'Idle',
+          costume: item ? (item.costume || (item.folderName && item.folderName !== 'Studio' ? item.folderName : '') || '') : '',
+          isPaused: Boolean(slot.video && slot.video.paused),
+          isMuted: Boolean(slot.video && slot.video.muted)
+        };
+      });
+    }
+
+    let _saveLayoutTimer = null;
+    function scheduleSaveSlotLayouts() {
+      if (_saveLayoutTimer) clearTimeout(_saveLayoutTimer);
+      _saveLayoutTimer = setTimeout(() => {
+        const slots = getAllDancerSlots();
+        const layouts = slots.map(s => ({
+          left: Math.round(s.pos ? s.pos.left : 0),
+          scale: Number(((s.scale !== undefined ? s.scale : currentScale) || 1.0).toFixed(3))
+        }));
+        savedSlotLayouts = layouts;
+        ipcRenderer.send('save-slot-layouts', layouts);
+      }, 250);
+    }
+
+    function syncDancerBounds() {
+      if (isDancerSleeping || isStealth) {
+        ipcRenderer.send('sync-dancer-bounds', { x: -99999, yBottom: -99999, width: 0, height: 0, slices: [] });
+        ipcRenderer.send('set-click-through', true);
+        return;
+      }
+      const fullW = Math.round(nativeVideoWidth * currentScale);
+      const fullH = Math.round(nativeVideoHeight * currentScale);
+
+      const tightX = dancerPos.left + Math.round(fullW * tightBounds.relLeft);
+      const tightW = Math.max(60, Math.round(fullW * (tightBounds.relRight - tightBounds.relLeft)));
+      const tightBottom = dancerPos.bottom + Math.round(fullH * (1.0 - tightBounds.relBottom));
+      const tightH = Math.max(80, Math.round(fullH * (tightBounds.relBottom - tightBounds.relTop)));
+
+      const allBounds = [];
+      const slots = getAllDancerSlots();
+      slots.forEach(slot => {
+        if (slot.hiddenByZoom) return;
+        const slotScale = slot && slot.scale !== undefined ? slot.scale : currentScale;
+        const sw = Math.round((slot.nativeWidth || 350) * slotScale);
+        const sh = Math.round((slot.nativeHeight || 550) * slotScale);
+        const b = slot.tightBounds || { relLeft: 0.15, relRight: 0.85, relTop: 0.05, relBottom: 0.98 };
+
+        // Tight silhouette envelope with 4% margin for comfortable grab
+        const relL = Math.max(0, b.relLeft - 0.04);
+        const relR = Math.min(1, b.relRight + 0.04);
+        const relT = Math.max(0, b.relTop - 0.04);
+        const relB = Math.min(1, b.relBottom + 0.03);
+
+        const bx = slot.pos.left + Math.round(sw * relL);
+        const bw = Math.max(60, Math.round(sw * (relR - relL)));
+        const by = slot.pos.bottom + Math.round(sh * (1.0 - relB));
+        const bh = Math.max(80, Math.round(sh * (relB - relT)));
+
+        allBounds.push({
+          x: bx,
+          yBottom: by,
+          width: bw,
+          height: bh,
+          containerX: slot.pos.left,
+          containerBottom: slot.pos.bottom,
+          containerW: sw,
+          containerH: sh,
+          slices: slot.cachedSlices || []
+        });
+      });
+
+      ipcRenderer.send('sync-dancer-bounds', {
+        x: tightX,
+        yBottom: tightBottom,
+        width: tightW,
+        height: tightH,
+        containerX: dancerPos.left,
+        containerBottom: dancerPos.bottom,
+        containerW: fullW,
+        containerH: fullH,
+        slices: cachedSlices,
+        allBounds: allBounds
+      });
+    }
+
+    function updateDancerLayout() {
+      const w = Math.round(nativeVideoWidth * currentScale);
+      const h = Math.round(nativeVideoHeight * currentScale);
+
+      dancerContainer.style.width = `${w}px`;
+      dancerContainer.style.height = `${h}px`;
+      dancerContainer.style.left = `${dancerPos.left}px`;
+      dancerContainer.style.bottom = `${dancerPos.bottom}px`;
+      syncDancerBounds();
+    }
+
+    // --- SLIDE-OUT QUEUE DRAWER (Exact Match to Library Queue Panel) ---
+    let currentDrawerTab = 'queue';
+    let recentDancerShows = [];
+
+    function recordRecentShow(item) {
+      if (!item) return;
+      const key = item.fullPath || item.path;
+      if (!key) return;
+      recentDancerShows = [item, ...recentDancerShows.filter(x => (x.fullPath || x.path) !== key)].slice(0, 30);
+    }
+
+    const drawerTabQueue = document.getElementById('drawer-tab-queue');
+    const drawerTabRecent = document.getElementById('drawer-tab-recent');
+    const drawerTabPlaylists = document.getElementById('drawer-tab-playlists');
+    const drawerBtnShuffle = document.getElementById('drawer-btn-shuffle');
+    const drawerBtnLib = document.getElementById('drawer-btn-lib');
+    const drawerNowCard = document.getElementById('drawer-now-card');
+    const drawerTargetLabel = document.getElementById('drawer-target-label');
+    const drawerSecTitle = document.getElementById('drawer-sec-title');
+    const drawerCountBadge = document.getElementById('drawer-count-badge');
+    const dpillModeLoop = document.getElementById('dpill-mode-loop');
+    const dpillModeRandom = document.getElementById('dpill-mode-random');
+    const dpillModeAutoplay = document.getElementById('dpill-mode-autoplay');
+
+    function setActiveDrawerTab(tab) {
+      currentDrawerTab = tab;
+      if (drawerTabQueue) drawerTabQueue.classList.toggle('active', tab === 'queue');
+      if (drawerTabRecent) drawerTabRecent.classList.toggle('active', tab === 'recent');
+      if (drawerTabPlaylists) drawerTabPlaylists.classList.toggle('active', tab === 'playlists');
+      if (drawerSecTitle) {
+        drawerSecTitle.innerText = tab === 'recent' ? 'RECENTLY PLAYED' : (tab === 'playlists' ? 'SAVED PLAYLISTS' : 'UP NEXT IN ROTATION');
+      }
+      renderPlaylist(searchInput ? searchInput.value : '');
+    }
+
+    if (drawerTabQueue) drawerTabQueue.addEventListener('click', () => setActiveDrawerTab('queue'));
+    if (drawerTabRecent) drawerTabRecent.addEventListener('click', () => setActiveDrawerTab('recent'));
+    if (drawerTabPlaylists) drawerTabPlaylists.addEventListener('click', () => setActiveDrawerTab('playlists'));
+
+    if (drawerBtnShuffle) {
+      drawerBtnShuffle.addEventListener('click', () => {
+        if (!videos || videos.length === 0) return;
+        const targetSlot = activeDrawerTarget || primarySlot;
+        const targetCurIdx = (targetSlot && targetSlot.currentIndex !== undefined) ? targetSlot.currentIndex : currentIndex;
+        let nextIdx = targetCurIdx;
+        if (videos.length > 1) {
+          while (nextIdx === targetCurIdx) {
+            nextIdx = Math.floor(Math.random() * videos.length);
+          }
+        }
+        if (targetSlot === primarySlot) {
+          playVideo(nextIdx);
+        } else {
+          playSecondaryVideo(targetSlot, nextIdx);
+        }
+        renderPlaylist(searchInput ? searchInput.value : '');
+      });
+    }
+
+    if (drawerBtnLib) {
+      drawerBtnLib.addEventListener('click', () => {
+        ipcRenderer.send('open-library-window', 'models');
+        closePlaylistDrawer();
+      });
+    }
+
+    if (dpillModeLoop) {
+      dpillModeLoop.addEventListener('click', () => {
+        loopSingleEnabled = !loopSingleEnabled;
+        dpillModeLoop.classList.toggle('active', loopSingleEnabled);
+        if (video) video.loop = loopSingleEnabled;
+        if (hudLoopBtn) hudLoopBtn.classList.toggle('active', loopSingleEnabled);
+      });
+    }
+
+    if (dpillModeRandom) {
+      dpillModeRandom.addEventListener('click', () => {
+        shuffleEnabled = !shuffleEnabled;
+        dpillModeRandom.classList.toggle('active', shuffleEnabled);
+      });
+    }
+
+    if (dpillModeAutoplay) {
+      dpillModeAutoplay.addEventListener('click', () => {
+        autoAdvanceEnabled = !autoAdvanceEnabled;
+        dpillModeAutoplay.classList.toggle('active', autoAdvanceEnabled);
+      });
+    }
+
+    function renderPlaylist(filter = '') {
+      if (!playlistItems) return;
+      playlistItems.innerHTML = '';
+      const filterLower = (filter || '').toLowerCase().trim();
+      const targetSlot = activeDrawerTarget || primarySlot;
+      const targetCurIdx = (targetSlot && targetSlot.currentIndex !== undefined) ? targetSlot.currentIndex : currentIndex;
+      const isPrimary = (targetSlot === primarySlot);
+      const slotName = isPrimary ? 'Dancer 1' : `Dancer ${targetSlot.slotIdx + 1}`;
+
+      // Update Subheader
+      if (drawerTargetLabel) {
+        drawerTargetLabel.innerText = `NOW PLAYING • ${slotName.toUpperCase()}`;
+      }
+
+      // Update Mode Pills
+      if (dpillModeLoop) dpillModeLoop.classList.toggle('active', !!loopSingleEnabled);
+      if (dpillModeRandom) dpillModeRandom.classList.toggle('active', !!shuffleEnabled);
+      if (dpillModeAutoplay) dpillModeAutoplay.classList.toggle('active', !!autoAdvanceEnabled);
+
+      // 1. Render Now Playing Card (Image 9 style)
+      if (drawerNowCard) {
+        const curItem = (videos && videos[targetCurIdx]) ? videos[targetCurIdx] : null;
+        if (curItem) {
+          const thumbUrl = window.__lotus_format_thumb_url
+            ? window.__lotus_format_thumb_url(curItem.fullPath)
+            : ('/thumb?path=' + encodeURIComponent(curItem.fullPath));
+          const isPlaying = targetSlot && targetSlot.video && !targetSlot.video.paused;
+
+          drawerNowCard.innerHTML = `
+            <div class="queue-now-card-inner">
+              <div class="queue-now-eq ${isPlaying ? 'playing' : ''}">
+                <span class="eq-col"></span>
+                <span class="eq-col"></span>
+                <span class="eq-col"></span>
+                <span class="eq-col"></span>
+              </div>
+              <img class="queue-now-thumb" src="${thumbUrl}" alt="${curItem.modelName}" onerror="this.style.opacity='0.2'">
+              <div class="queue-now-info">
+                <div class="queue-now-name">${curItem.modelName || 'Lotus Dancer'}</div>
+                <div class="queue-now-sub">${curItem.folderName || 'Library'} ${curItem.sizeMB ? '• ' + curItem.sizeMB + ' MB' : ''}</div>
+              </div>
+              <button class="queue-btn-more" title="Full Library Window">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+              </button>
+            </div>
+          `;
+          const btnMore = drawerNowCard.querySelector('.queue-btn-more');
+          if (btnMore) {
+            btnMore.addEventListener('click', (e) => {
+              e.stopPropagation();
+              ipcRenderer.send('open-library-window', 'models');
+            });
+          }
+        } else {
+          drawerNowCard.innerHTML = `
+            <div style="font-size:12px; color:rgba(255,255,255,0.45); text-align:center; padding:8px;">No dancer loaded</div>
+          `;
+        }
+      }
+
+      // 2. Render List (Queue Rotation, Recently Played, or Custom Playlists)
+      if (currentDrawerTab === 'playlists') {
+        const filteredPl = (customPlaylists || []).filter(pl => {
+          if (!filterLower) return true;
+          return pl.name && pl.name.toLowerCase().includes(filterLower);
+        });
+        if (drawerCountBadge) drawerCountBadge.innerText = `${filteredPl.length} LISTS`;
+        if (filteredPl.length === 0) {
+          playlistItems.innerHTML = `<div style="text-align:center; padding:30px 10px; color:rgba(255,255,255,0.45); font-size:12px;">No saved playlists yet.<br>Create one in Library!</div>`;
+          return;
+        }
+        filteredPl.forEach(pl => {
+          const validItems = (pl.items || []).map(fp => videos.find(v => v.fullPath === fp)).filter(Boolean);
+          const firstThumb = validItems[0]
+            ? (window.__lotus_format_thumb_url ? window.__lotus_format_thumb_url(validItems[0].fullPath) : ('/thumb?path=' + encodeURIComponent(validItems[0].fullPath)))
+            : '';
+          const el = document.createElement('div');
+          el.className = 'queue-item';
+          el.innerHTML = `
+            ${firstThumb ? `<img class="queue-item-thumb" src="${firstThumb}" alt="${pl.name}" loading="lazy" onerror="this.style.opacity='0.2'">` : `<div class="queue-item-thumb" style="display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.08);font-size:12px;">♫</div>`}
+            <div class="queue-item-info">
+              <div class="queue-item-name">${(pl.name || 'Playlist').replace(/</g, '&lt;')}</div>
+              <div class="queue-item-sub">${validItems.length} show${validItems.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="queue-item-badge">Play</div>
+          `;
+          el.addEventListener('click', () => {
+            if (validItems.length === 0) return;
+            userQueue = validItems.slice(1);
+            ipcRenderer.send('sync-user-queue', userQueue);
+            const firstIdx = videos.findIndex(v => v.fullPath === validItems[0].fullPath);
+            if (firstIdx !== -1) {
+              if (targetSlot === primarySlot) playVideo(firstIdx);
+              else playSecondaryVideo(targetSlot, firstIdx);
+            }
+            renderPlaylist(searchInput ? searchInput.value : '');
+          });
+          playlistItems.appendChild(el);
+        });
+      } else if (currentDrawerTab === 'recent') {
+        const listToRender = recentDancerShows.filter(item => {
+          if (!filterLower) return true;
+          return (item.modelName && item.modelName.toLowerCase().includes(filterLower)) ||
+                 (item.folderName && item.folderName.toLowerCase().includes(filterLower));
+        });
+
+        if (drawerCountBadge) drawerCountBadge.innerText = `${listToRender.length} SHOWS`;
+
+        if (listToRender.length === 0) {
+          playlistItems.innerHTML = `<div style="text-align:center; padding:30px 10px; color:rgba(255,255,255,0.4); font-size:12px;">No recently played shows yet</div>`;
+          return;
+        }
+
+        listToRender.forEach(item => {
+          const thumbUrl = window.__lotus_format_thumb_url
+            ? window.__lotus_format_thumb_url(item.fullPath)
+            : ('/thumb?path=' + encodeURIComponent(item.fullPath));
+          const el = document.createElement('div');
+          el.className = 'queue-item';
+          el.innerHTML = `
+            <img class="queue-item-thumb" src="${thumbUrl}" alt="${item.modelName}" loading="lazy" onerror="this.style.opacity='0.2'">
+            <div class="queue-item-info">
+              <div class="queue-item-name">${item.modelName}</div>
+              <div class="queue-item-sub">${item.folderName || 'Library'}</div>
+            </div>
+            <div class="queue-item-badge">${item.sizeMB ? item.sizeMB + ' MB' : ''}</div>
+          `;
+          el.addEventListener('click', () => {
+            const idx = videos.findIndex(v => v.fullPath === item.fullPath);
+            if (idx !== -1) {
+              if (targetSlot === primarySlot) {
+                playVideo(idx);
+              } else {
+                playSecondaryVideo(targetSlot, idx);
+              }
+            } else if (item.fullPath) {
+              playCustomVideoPath(item.fullPath);
+            }
+            renderPlaylist(searchInput ? searchInput.value : '');
+          });
+          playlistItems.appendChild(el);
+        });
+      } else {
+        // Queue rotation list
+        const filteredList = [];
+        videos.forEach((item, idx) => {
+          if (filterLower) {
+            const matchName = item.modelName && item.modelName.toLowerCase().includes(filterLower);
+            const matchFolder = item.folderName && item.folderName.toLowerCase().includes(filterLower);
+            const matchCostume = item.costume && item.costume.toLowerCase().includes(filterLower);
+            if (!matchName && !matchFolder && !matchCostume) return;
+          }
+          filteredList.push({ item, idx });
+        });
+
+        if (drawerCountBadge) drawerCountBadge.innerText = `${filteredList.length} SHOWS`;
+
+        if (filteredList.length === 0) {
+          playlistItems.innerHTML = `<div style="text-align:center; padding:30px 10px; color:rgba(255,255,255,0.4); font-size:12px;">No matching dancers found</div>`;
+          return;
+        }
+
+        filteredList.forEach(({ item, idx }) => {
+          const isActive = (idx === targetCurIdx);
+          const thumbUrl = window.__lotus_format_thumb_url
+            ? window.__lotus_format_thumb_url(item.fullPath)
+            : ('/thumb?path=' + encodeURIComponent(item.fullPath));
+          const el = document.createElement('div');
+          el.className = 'queue-item' + (isActive ? ' active' : '');
+          el.innerHTML = `
+            <img class="queue-item-thumb" src="${thumbUrl}" alt="${item.modelName}" loading="lazy" onerror="this.style.opacity='0.2'">
+            <div class="queue-item-info">
+              <div class="queue-item-name">${item.modelName}</div>
+              <div class="queue-item-sub">${item.folderName || 'Library'}</div>
+            </div>
+            <div class="queue-item-badge">${item.sizeMB ? item.sizeMB + ' MB' : ''}</div>
+          `;
+          el.addEventListener('click', () => {
+            if (targetSlot === primarySlot) {
+              playVideo(idx);
+            } else {
+              playSecondaryVideo(targetSlot, idx);
+            }
+            renderPlaylist(searchInput ? searchInput.value : '');
+          });
+          playlistItems.appendChild(el);
+        });
+      }
+    }
+
+    function updatePlaylistHighlight() {
+      renderPlaylist(searchInput ? searchInput.value : '');
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        renderPlaylist(e.target.value);
+      });
+    }
+
+    function closePlaylistDrawer() {
+      playlistDrawer.classList.remove('open');
+      ipcRenderer.send('set-drawer-open', { open: false });
+    }
+
+    function syncDrawerBounds() {
+      if (!isElementOpen(playlistDrawer)) {
+        ipcRenderer.send('set-drawer-open', { open: false });
+        return;
+      }
+      const rect = playlistDrawer.getBoundingClientRect();
+      ipcRenderer.send('set-drawer-open', {
+        open: true,
+        x: rect.left,
+        yBottom: window.innerHeight - rect.bottom,
+        width: rect.width,
+        height: rect.height
+      });
+    }
+
+    if (closeDrawerBtn) {
+      closeDrawerBtn.addEventListener('click', () => {
+        closePlaylistDrawer();
+      });
+    }
+
+    function openPlaylistDrawerForSlot(slot) {
+      activeDrawerTarget = slot || primarySlot;
+      renderPlaylist(searchInput ? searchInput.value : '');
+      playlistDrawer.classList.add('open');
+
+      const s = activeDrawerTarget;
+      const slotScale = (s && s.scale !== undefined) ? s.scale : currentScale;
+      const nw = (s && s.nativeWidth) ? s.nativeWidth : nativeVideoWidth;
+      const nh = (s && s.nativeHeight) ? s.nativeHeight : nativeVideoHeight;
+      const sw = Math.round(nw * slotScale);
+      const sh = Math.round(nh * slotScale);
+      const b = (s && s.tightBounds) ? s.tightBounds : { relLeft: 0.15, relRight: 0.85, relTop: 0.05, relBottom: 0.98 };
+      const dancerLeft = (s && s.pos ? s.pos.left : 0) + Math.round(sw * b.relLeft);
+      const dancerRight = (s && s.pos ? s.pos.left : 0) + Math.round(sw * b.relRight);
+      const dancerBottom = (s && s.pos ? s.pos.bottom : 0);
+      const dancerTop = window.innerHeight - (dancerBottom + Math.round(sh * (1.0 - b.relTop)));
+
+      const drawerW = 360;
+      const drawerH = Math.min(580, window.innerHeight - 50);
+      let left = dancerRight + 14;
+      if (left + drawerW > window.innerWidth - 12) {
+        left = dancerLeft - drawerW - 14;
+      }
+      left = Math.max(12, Math.min(window.innerWidth - drawerW - 12, left));
+
+      let top = Math.max(16, dancerTop + Math.round(sh * 0.1));
+      if (top + drawerH > window.innerHeight - 16) {
+        top = window.innerHeight - drawerH - 16;
+      }
+      top = Math.max(16, top);
+
+      playlistDrawer.style.right = 'auto';
+      playlistDrawer.style.left = `${left}px`;
+      playlistDrawer.style.top = `${top}px`;
+
+      requestAnimationFrame(() => {
+        syncDrawerBounds();
+      });
+    }
+
+    function applyScaleForSlot(slot, newScale) {
+      if (!slot || !slot.container) return;
+      let targetScale = newScale;
+      if (preventUpscale && targetScale > 1.0) targetScale = 1.0;
+      targetScale = Math.min(2.2, Math.max(0.05, targetScale));
+
+      const isPrimary = (slot === primarySlot);
+      const curS = slot.scale !== undefined ? slot.scale : currentScale;
+      const nw = slot.nativeWidth || (isPrimary ? nativeVideoWidth : 350);
+      const nh = slot.nativeHeight || (isPrimary ? nativeVideoHeight : 550);
+
+      const oldW = Math.round(nw * curS);
+      const centerX = slot.pos.left + oldW / 2;
+
+      slot.scale = targetScale;
+      if (isPrimary) {
+        currentScale = targetScale;
+      }
+
+      const newW = Math.round(nw * targetScale);
+      const newH = Math.round(nh * targetScale);
+      slot.pos.left = Math.round(centerX - newW / 2);
+
+      if (snapFloorEnabled) {
+        slot.pos.bottom = getSlotFloorTargetBottom(slot, targetScale);
+      }
+
+      if (isPrimary) {
+        updateDancerLayout();
+      } else {
+        updateSecondaryDancerLayout(slot);
+      }
+      syncDancerBounds();
+      if (!slot.isCompactSize) {
+        scheduleSaveSlotLayouts();
+      }
+    }
+
+    function applyScale(scale) {
+      applyScaleForSlot(primarySlot, scale);
+    }
+
+    // --- RADIAL WHEEL MENU (RIGHT CLICK TOGGLE) ---
+    let activeWheelTarget = null;
+    let activeDrawerTarget = null;
+
+    function openWheel(clientX, clientY, targetSlot = primarySlot) {
+      activeWheelTarget = targetSlot || primarySlot;
+      updateHeartIconUI();
+      updateWheelAudioUI();
+      updateWheelChromaUI();
+      if (btnAutoFloor) btnAutoFloor.classList.toggle('active-indicator', snapFloorEnabled);
+
+      const targetIdx = activeWheelTarget.currentIndex;
+      const item = videos[targetIdx];
+      const modelName = item ? item.modelName : 'Lotus';
+      const slotLabel = activeWheelTarget === primarySlot ? '' : ` [Dancer ${activeWheelTarget.slotIdx + 1}]`;
+      if (wheelModelName) {
+        wheelModelName.innerText = `${modelName}${slotLabel}`;
+      }
+
+      const menuSize = 180;
+      const menuRadius = 90;
+      let posX = clientX - menuRadius;
+      let posY = clientY - menuRadius;
+
+      // Keep wheel comfortably inside display boundaries
+      posX = Math.max(10, Math.min(window.innerWidth - menuSize - 10, posX));
+      posY = Math.max(10, Math.min(window.innerHeight - menuSize - 30, posY));
+
+      wheelMenu.style.left = `${posX}px`;
+      wheelMenu.style.top = `${posY}px`;
+      wheelMenu.classList.add('open');
+
+      updatePlayButtonUI(!activeWheelTarget.video.paused);
+
+      ipcRenderer.send('set-menu-open', {
+        open: true,
+        x: posX,
+        yBottom: window.innerHeight - (posY + menuSize),
+        width: menuSize,
+        height: menuSize
+      });
+    }
+
+    function closeWheel() {
+      wheelMenu.classList.remove('open');
+      ipcRenderer.send('set-menu-open', { open: false });
+    }
+
+    function updateWheelAudioUI() {
+      const target = activeWheelTarget || primarySlot;
+      const isTargetMuted = target && target.video ? target.video.muted : (target && target.isMuted !== undefined ? target.isMuted : currentMuted);
+      const muteIcon = document.getElementById('wheel-mute-icon');
+      if (btnMute) {
+        btnMute.classList.toggle('active-indicator', isTargetMuted);
+        const dancerNum = target === primarySlot ? 1 : target.slotIdx + 1;
+        btnMute.title = isTargetMuted ? `Unmute Dancer ${dancerNum}` : `Mute Dancer ${dancerNum}`;
+      }
+      if (muteIcon) {
+        if (isTargetMuted) {
+          muteIcon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+          muteIcon.style.color = '#ff4757';
+        } else {
+          muteIcon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>`;
+          muteIcon.style.color = 'currentColor';
+        }
+      }
+    }
+
+    function updateWheelChromaUI() {
+      const target = activeWheelTarget || primarySlot;
+      if (!btnChroma) return;
+      const isChroma = isSlotChromaActive(target);
+      const isNative = !!target.hasNativeAlpha;
+      btnChroma.classList.toggle('active-indicator', isChroma);
+      const dancerNum = target === primarySlot ? 1 : target.slotIdx + 1;
+      if (isNative) {
+        btnChroma.title = `Dancer ${dancerNum}: Native Alpha Active (Shader Bypassed)`;
+      } else {
+        btnChroma.title = isChroma ? `Disable Chroma-Key for Dancer ${dancerNum}` : `Enable Hardware GPU WebGL Chroma-Key for Dancer ${dancerNum}`;
+      }
+    }
+
+    function updateHeartIconUI() {
+      const target = activeWheelTarget || primarySlot;
+      const curItem = videos[target.currentIndex];
+      const isFav = curItem && favoritesList.includes(curItem.fullPath);
+      if (wheelHeartIcon) {
+        wheelHeartIcon.setAttribute('fill', isFav ? 'currentColor' : 'none');
+        wheelHeartIcon.style.color = isFav ? '#ff4757' : 'currentColor';
+      }
+    }
+
+    function isElementOpen(el) {
+      return el && el.classList.contains('open');
+    }
+
+    function isInside(x, y, rect) {
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+
+    // --- ACCURATE PIXEL ALPHA HIT-TESTING FOR ALL DANCERS ---
+    function getSlotAlphaAt(slot, clientX, clientY) {
+      if (!slot || !slot.container) return 0;
+      const rect = slot.container.getBoundingClientRect();
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+        return 0;
+      }
+      const sc = slot.sampleCanvas;
+      const sCtx = slot.sampleCtx;
+      if (!sc || !sCtx || sc.width <= 0 || sc.height <= 0) return 0;
+
+      const relX = (clientX - rect.left) / rect.width;
+      const relY = (clientY - rect.top) / rect.height;
+
+      const sampleX = Math.min(sc.width - 1, Math.max(0, Math.floor(relX * sc.width)));
+      const sampleY = Math.min(sc.height - 1, Math.max(0, Math.floor(relY * sc.height)));
+
+      try {
+        const now = Date.now();
+        if (!slot._lastSampleTime || now - slot._lastSampleTime > 100) {
+          slot._lastSampleTime = now;
+          if (slot.video && slot.video.videoWidth > 0 && slot.video.readyState >= 2) {
+            sCtx.clearRect(0, 0, sc.width, sc.height);
+            sCtx.drawImage(slot.video, 0, 0, sc.width, sc.height);
+            if (isSlotChromaActive(slot)) {
+              applyChromaToSampleCtx(sCtx, sc.width, sc.height, slot);
+            }
+          }
+        }
+        const pixel = sCtx.getImageData(sampleX, sampleY, 1, 1).data;
+        return pixel[3];
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function isOverSlot(slot, clientX, clientY) {
+      if (!slot || !slot.container) return false;
+      const rect = slot.container.getBoundingClientRect();
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+        return false;
+      }
+
+      const relX = (clientX - rect.left) / rect.width;
+      const relY = (clientY - rect.top) / rect.height;
+
+      // 1. Fast pre-rejection using horizontal silhouette slices
+      const slices = slot.cachedSlices;
+      if (slices && slices.length === NUM_SLICES) {
+        const sliceIdx = Math.min(NUM_SLICES - 1, Math.max(0, Math.floor(relY * NUM_SLICES)));
+        const s = slices[sliceIdx];
+        if (s) {
+          if (s[0] < 0) {
+            // No dancer pixels at all in this vertical slice (above head or below feet)
+            return false;
+          }
+          if (relX < (s[0] - 0.025) || relX > (s[1] + 0.025)) {
+            // Outside dancer's horizontal body extent in this slice
+            return false;
+          }
+        }
+      }
+
+      // 2. Strict pixel alpha verification: cursor MUST be on opaque dancer pixel!
+      const alpha = getSlotAlphaAt(slot, clientX, clientY);
+      return alpha >= 35;
+    }
+
+    function getDancerAt(clientX, clientY) {
+      if (isDancerSleeping || isStealth) return null;
+      const slots = getAllDancerSlots();
+      for (let i = slots.length - 1; i >= 0; i--) {
+        if (isOverSlot(slots[i], clientX, clientY)) {
+          return slots[i];
+        }
+      }
+      return null;
+    }
+
+    function isOverModel(clientX, clientY) {
+      return getDancerAt(clientX, clientY) !== null;
+    }
+
+    function setClickThrough(enable) {
+      if (clickThroughActive !== enable) {
+        clickThroughActive = enable;
+        ipcRenderer.send('set-click-through', enable);
+      }
+    }
+
+    // --- UNIFIED MOUSE HOVER TRACKING ---
+    let draggedSlot = null;
+
+    window.addEventListener('mousemove', (e) => {
+      if (isMouseDown && draggedSlot) {
+        const deltaX = e.clientX - dragStartX;
+        const deltaY = e.clientY - dragStartY;
+
+        if (!hasDragged && Math.hypot(deltaX, deltaY) > 3) {
+          hasDragged = true;
+          draggedSlot.container.style.transition = 'none';
+          draggedSlot.container.classList.add('grabbing');
+          closeWheel();
+        }
+
+        if (hasDragged) {
+          const nativeW = draggedSlot.nativeWidth || 350;
+          const nativeH = draggedSlot.nativeHeight || 550;
+          const newLeft = dragStartLeft + deltaX;
+          const newBottom = dragStartBottom - deltaY;
+
+          const slotScale = draggedSlot.scale || currentScale;
+          const maxLeft = window.innerWidth - 60;
+          const minLeft = -(nativeW * slotScale - 60);
+          const maxBottom = window.innerHeight - 60;
+          const minBottom = -(nativeH * slotScale - 60);
+
+          draggedSlot.pos.left = Math.max(minLeft, Math.min(maxLeft, newLeft));
+          draggedSlot.pos.bottom = Math.max(minBottom, Math.min(maxBottom, newBottom));
+
+          draggedSlot.container.style.left = `${draggedSlot.pos.left}px`;
+          draggedSlot.container.style.bottom = `${draggedSlot.pos.bottom}px`;
+          syncDancerBounds();
+        }
+        return;
+      }
+
+      const overWheel = isElementOpen(wheelMenu) && isInside(e.clientX, e.clientY, wheelMenu.getBoundingClientRect());
+      const overDrawer = isElementOpen(playlistDrawer) && isInside(e.clientX, e.clientY, playlistDrawer.getBoundingClientRect());
+
+      if (overWheel || overDrawer) {
+        document.body.style.cursor = 'default';
+        return;
+      }
+
+      const hoveredDancer = getDancerAt(e.clientX, e.clientY);
+      if (hoveredDancer) {
+        hoveredDancer.container.style.cursor = 'grab';
+      }
+    });
+
+    // --- UNIFIED MOUSE CLICK & DRAG HANDLING ---
+    window.addEventListener('mousedown', (e) => {
+      if (isDancerSleeping || isStealth) {
+        return;
+      }
+
+      // If radial wheel is open: clicking anywhere other than the wheel closes it immediately!
+      if (isElementOpen(wheelMenu)) {
+        const clickedWheel = e.target && e.target.closest && e.target.closest('#wheel-menu') !== null;
+        if (!clickedWheel) {
+          closeWheel();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        return;
+      }
+
+      if (isElementOpen(playlistDrawer)) {
+        const clickedDrawer = e.target && e.target.closest && e.target.closest('#playlist-drawer') !== null;
+        if (!clickedDrawer) {
+          closePlaylistDrawer();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        return;
+      }
+
+      const targetDancer = getDancerAt(e.clientX, e.clientY);
+      if (!targetDancer) {
+        return;
+      }
+
+      // Middle-click on model: toggle play/pause!
+      if (e.button === 1) {
+        e.preventDefault();
+        togglePlaySlot(targetDancer);
+        return;
+      }
+
+      // Right-click handled by contextmenu
+      if (e.button === 2) {
+        return;
+      }
+
+      // Left-Click: Initiate Drag on this dancer!
+      if (e.button === 0) {
+        isMouseDown = true;
+        hasDragged = false;
+        draggedSlot = targetDancer;
+        draggedSlot.container.style.transition = 'none';
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragStartLeft = targetDancer.pos.left;
+        dragStartBottom = targetDancer.pos.bottom;
+        ipcRenderer.send('set-dragging', true);
+      }
+    });
+
+    function endDrag(e) {
+      if (isDancerSleeping || isStealth) {
+        isMouseDown = false;
+        hasDragged = false;
+        draggedSlot = null;
+        return;
+      }
+      if (isMouseDown && draggedSlot) {
+        const slot = draggedSlot;
+        isMouseDown = false;
+        slot.container.classList.remove('grabbing');
+        ipcRenderer.send('set-dragging', false);
+
+        if (hasDragged) {
+          hasDragged = false;
+          if (snapFloorEnabled) {
+            animateSlotToFloor(slot);
+          }
+          scheduleSaveSlotLayouts();
+        } else if (e && e.button === 0) {
+          // Double-click gesture to skip dancer!
+          const now = Date.now();
+          if (now - lastClickTime < 300) {
+            if (singleClickTimer) {
+              clearTimeout(singleClickTimer);
+              singleClickTimer = null;
+            }
+            if (slot === primarySlot) {
+              playNextVideo();
+            } else {
+              playSecondaryNext(slot);
+            }
+            lastClickTime = 0;
+            draggedSlot = null;
+            return;
+          }
+          lastClickTime = now;
+          if (leftClickAction && leftClickAction !== 'dragOnly') {
+            singleClickTimer = setTimeout(() => {
+              singleClickTimer = null;
+              handleLeftClickOnSlot(slot, e);
+            }, 260);
+          }
+        }
+        draggedSlot = null;
+      }
+    }
+
+    function hideSlotForZoom(other) {
+      if (!other || !other.container) return;
+      if (!other.hiddenByZoom) {
+        other.wasPlayingBeforeZoomHide = other.video ? !other.video.paused : false;
+        if (other.video && !other.video.paused) other.video.pause();
+        other.hiddenByZoom = true;
+        other.container.style.display = 'none';
+      }
+    }
+
+    function restoreSlotFromZoomHide(other) {
+      if (!other || !other.container) return;
+      if (other.hiddenByZoom) {
+        other.hiddenByZoom = false;
+        other.container.style.display = '';
+        if (other.wasPlayingBeforeZoomHide && other.video && !isDancerSleeping && !isStealth) {
+          other.video.play().catch(() => {});
+        }
+        other.wasPlayingBeforeZoomHide = undefined;
+      }
+    }
+
+    function clearAllZoomStates() {
+      let changed = false;
+      getAllDancerSlots().forEach(s => {
+        if (s.isCompactSize) {
+          const restoreScale = s.preZoomScale !== undefined ? s.preZoomScale : 1.0;
+          s.isCompactSize = false;
+          applyScaleForSlot(s, restoreScale);
+          changed = true;
+        }
+        if (s.hiddenByZoom) {
+          restoreSlotFromZoomHide(s);
+          changed = true;
+        }
+      });
+      if (changed) syncDancerBounds();
+    }
+
+    // Configurable Single-Click Action on Dancer
+    function handleLeftClickOnSlot(slot, e) {
+      if (leftClickAction === 'toggleSize') {
+        if (!slot.isCompactSize) {
+          slot.preZoomScale = (slot.scale !== undefined ? slot.scale : currentScale);
+          slot.isCompactSize = true;
+          applyScaleForSlot(slot, zoomScale);
+          if (hideOthersOnZoom) {
+            getAllDancerSlots().forEach(other => {
+              if (other !== slot) hideSlotForZoom(other);
+            });
+            syncDancerBounds();
+          }
+        } else {
+          const restoreScale = slot.preZoomScale !== undefined ? slot.preZoomScale : 1.0;
+          slot.isCompactSize = false;
+          applyScaleForSlot(slot, restoreScale);
+          getAllDancerSlots().forEach(other => restoreSlotFromZoomHide(other));
+          syncDancerBounds();
+        }
+        if (snapFloorEnabled) {
+          animateSlotToFloor(slot);
+        }
+      } else if (leftClickAction === 'playPause') {
+        togglePlaySlot(slot);
+      } else if (leftClickAction === 'radialMenu') {
+        openWheel(e.clientX, e.clientY, slot);
+      } else if (leftClickAction === 'next') {
+        if (slot === primarySlot) {
+          playNextVideo();
+        } else {
+          playSecondaryNext(slot);
+        }
+      }
+    }
+
+    function togglePlaySlot(slot) {
+      if (isDancerSleeping) {
+        wakeDancer();
+        return;
+      }
+      if (!slot || !slot.video) return;
+      if (slot.video.paused) {
+        slot.video.play().catch(() => {});
+        updatePlayButtonUI(true);
+      } else {
+        slot.video.pause();
+        updatePlayButtonUI(false);
+      }
+    }
+
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('blur', () => {
+      endDrag(null);
+      if (isElementOpen(wheelMenu)) closeWheel();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (isElementOpen(wheelMenu)) closeWheel();
+        if (isElementOpen(playlistDrawer)) closePlaylistDrawer();
+      }
+    });
+
+    // Right-Click: Toggle Radial Wheel
+    window.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (isElementOpen(wheelMenu)) {
+        closeWheel();
+      } else {
+        const targetDancer = getDancerAt(e.clientX, e.clientY);
+        if (targetDancer) {
+          openWheel(e.clientX, e.clientY, targetDancer);
+        }
+      }
+    });
+
+    // Mouse Wheel: Smooth Scale Resizing (Per-Dancer Independent)
+    window.addEventListener('wheel', (e) => {
+      const overWheel = isElementOpen(wheelMenu) && isInside(e.clientX, e.clientY, wheelMenu.getBoundingClientRect());
+      const targetDancer = getDancerAt(e.clientX, e.clientY) || (overWheel ? (activeWheelTarget || primarySlot) : null);
+
+      if (targetDancer) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.05 : -0.05;
+        const curS = targetDancer.scale !== undefined ? targetDancer.scale : currentScale;
+        let targetScale = +(curS + delta).toFixed(2);
+        if (preventUpscale && targetScale > 1.0) targetScale = 1.0;
+        applyScaleForSlot(targetDancer, targetScale);
+
+        if (targetDancer === primarySlot) {
+          ipcRenderer.send('dancer-state-sync', {
+            currentIndex,
+            modelName: videos[currentIndex] ? videos[currentIndex].modelName : '',
+            isPlaying: !video.paused,
+            scale: currentScale,
+            floorSnap: snapFloorEnabled
+          });
+        }
+      }
+    });
+
+    // Smooth floor drop animation (with dock clearance if enabled)
+    function animateToFloor() {
+      getAllDancerSlots().forEach(slot => animateSlotToFloor(slot));
+    }
+
+    // --- WHEEL MENU BUTTON HANDLERS ---
+    btnPlay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = activeWheelTarget || primarySlot;
+      togglePlaySlot(target);
+    });
+
+    btnNext.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = activeWheelTarget || primarySlot;
+      if (target === primarySlot) {
+        playNextVideo();
+      } else {
+        playSecondaryNext(target);
+      }
+    });
+
+    btnPrev.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = activeWheelTarget || primarySlot;
+      if (target === primarySlot) {
+        playVideo(currentIndex - 1);
+      } else {
+        playSecondaryPrev(target);
+      }
+    });
+
+    btnPlaylist.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPlaylistDrawerForSlot(activeWheelTarget || primarySlot);
+      closeWheel();
+    });
+
+    if (btnOpenApp) {
+      btnOpenApp.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ipcRenderer.send('open-library-window', 'models');
+        closeWheel();
+      });
+    }
+
+    if (btnMute) {
+      btnMute.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = activeWheelTarget || primarySlot;
+        if (target && target.video) {
+          target.video.muted = !target.video.muted;
+          target.isMuted = target.video.muted;
+          updateWheelAudioUI();
+          ipcRenderer.send('dancer-mute-changed', {
+            slotIdx: target === primarySlot ? 0 : target.slotIdx,
+            muted: target.video.muted
+          });
+        }
+      });
+    }
+
+    if (btnChroma) {
+      btnChroma.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = activeWheelTarget || primarySlot;
+        const currentActive = isSlotChromaActive(target);
+        const newChroma = !currentActive;
+        target.chromaEnabled = newChroma;
+        if (newChroma && target.hasNativeAlpha) {
+          target.hasNativeAlpha = false;
+        }
+        applyChromaToSlot(target, newChroma);
+        updateWheelChromaUI();
+      });
+    }
+
+    btnAutoFloor.addEventListener('click', (e) => {
+      e.stopPropagation();
+      snapFloorEnabled = !snapFloorEnabled;
+      btnAutoFloor.classList.toggle('active-indicator', snapFloorEnabled);
+      ipcRenderer.send('floor-snap-toggled', snapFloorEnabled);
+      if (snapFloorEnabled) {
+        animateToFloor();
+      }
+    });
+
+    btnClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ipcRenderer.send('close-app');
+    });
+
+    function updatePlayButtonUI(isPlaying) {
+      const iconPause = document.getElementById('hub-icon-pause');
+      const iconPlay = document.getElementById('hub-icon-play');
+      if (iconPause && iconPlay) {
+        iconPause.style.display = isPlaying ? 'block' : 'none';
+        iconPlay.style.display = isPlaying ? 'none' : 'block';
+      }
+      if (hudIconPause && hudIconPlay) {
+        hudIconPause.style.display = isPlaying ? 'block' : 'none';
+        hudIconPlay.style.display = isPlaying ? 'none' : 'block';
+      }
+    }
+
+    function wakeDancer() {
+      if (isDancerSleeping) {
+        isDancerSleeping = false;
+        dancerContainer.style.opacity = String(currentOpacity);
+        dancerContainer.style.pointerEvents = 'auto';
+        if (primarySlot.wasPlayingBeforeSleep !== false) {
+          video.play().catch(() => {});
+        }
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => {
+            sd.container.style.opacity = String(currentOpacity);
+            sd.container.style.pointerEvents = 'auto';
+            if (sd.wasPlayingBeforeSleep !== false) {
+              sd.video.play().catch(() => {});
+            }
+          });
+        }
+        const primaryPlaying = primarySlot.wasPlayingBeforeSleep !== false;
+        updatePlayButtonUI(primaryPlaying);
+        ipcRenderer.send('dancer-power-changed', true);
+        ipcRenderer.send('dancer-state-sync', {
+          currentIndex,
+          isPlaying: primaryPlaying,
+          scale: currentScale,
+          floorSnap: snapFloorEnabled,
+          slotPlaying: getSlotPlayingSummary()
+        });
+        syncDancerBounds();
+      }
+    }
+
+    let intermissionTimeout = null;
+
+    function sleepDancer() {
+      if (!isDancerSleeping) {
+        isDancerSleeping = true;
+        isMouseDown = false;
+        hasDragged = false;
+        if (singleClickTimer) {
+          clearTimeout(singleClickTimer);
+          singleClickTimer = null;
+        }
+        if (intermissionTimeout) {
+          clearTimeout(intermissionTimeout);
+          intermissionTimeout = null;
+        }
+        isIntermission = false;
+        primarySlot.wasPlayingBeforeSleep = video ? !video.paused : false;
+        video.pause();
+        dancerContainer.style.opacity = '0';
+        dancerContainer.style.pointerEvents = 'none';
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => {
+            sd.wasPlayingBeforeSleep = sd.video ? !sd.video.paused : false;
+            sd.isIntermission = false;
+            sd.video.pause();
+            sd.container.style.opacity = '0';
+            sd.container.style.pointerEvents = 'none';
+          });
+        }
+        updatePlayButtonUI(false);
+        ipcRenderer.send('sync-dancer-bounds', { x: -99999, yBottom: -99999, width: 0, height: 0, slices: [] });
+        ipcRenderer.send('set-click-through', true);
+        ipcRenderer.send('dancer-power-changed', false);
+        ipcRenderer.send('dancer-state-sync', {
+          currentIndex,
+          isPlaying: false,
+          scale: currentScale,
+          floorSnap: snapFloorEnabled
+        });
+      }
+    }
+
+    function togglePlay() {
+      if (isDancerSleeping) {
+        wakeDancer();
+        video.play();
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => sd.video.play().catch(() => {}));
+        }
+        updatePlayButtonUI(true);
+      } else if (video.paused) {
+        video.play();
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => sd.video.play().catch(() => {}));
+        }
+        updatePlayButtonUI(true);
+      } else {
+        video.pause();
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => sd.video.pause());
+        }
+        updatePlayButtonUI(false);
+      }
+      ipcRenderer.send('dancer-state-sync', {
+        currentIndex,
+        isPlaying: !video.paused,
+        scale: currentScale,
+        floorSnap: snapFloorEnabled
+      });
+    }
+
+    function handleDancerEnd(container, videoEl, nextCallback) {
+      if (isDancerSleeping) return;
+      if (intermissionTimeout) {
+        clearTimeout(intermissionTimeout);
+        intermissionTimeout = null;
+      }
+      if (intermissionDelay > 0) {
+        container.style.opacity = '0';
+        intermissionTimeout = setTimeout(() => {
+          intermissionTimeout = null;
+          if (!isDancerSleeping) {
+            nextCallback();
+            setTimeout(() => {
+              if (!isDancerSleeping) {
+                container.style.opacity = String(currentOpacity);
+              }
+            }, 80);
+          }
+        }, intermissionDelay * 1000);
+      } else {
+        if (!isDancerSleeping) {
+          nextCallback();
+        }
+      }
+    }
+
+    // Video end handling for continuous auto-advance playlist and user queue
+    video.addEventListener('ended', () => {
+      if (isDancerSleeping) {
+        return;
+      }
+      if (loopSingleEnabled) {
+        video.currentTime = 0;
+        video.play();
+      } else {
+        handleDancerEnd(dancerContainer, video, () => {
+          if (!isDancerSleeping) {
+            if (userQueue.length > 0) playUserQueueNext();
+            else if (autoAdvanceEnabled) playNextVideo();
+          }
+        });
+      }
+    });
+
+    // --- CINEMATIC DANCER NAME & SHOW OVERLAY ---
+    function showDancerBadge(container, modelName, showName) {
+      // Disabled per user request: no need of the name flashing for 4 sec when a video is played in the start
+      return;
+    }
+
+    // --- VISIONOS SPATIAL ACCENT THEME & 10-THEME PALETTE ---
+    function setSpatialTheme(themeName, customColors) {
+      spatialTheme = themeName || 'obsidian';
+      document.documentElement.setAttribute('data-spatial-theme', spatialTheme);
+      const root = document.documentElement;
+
+      if (spatialTheme === 'crimson') {
+        root.style.setProperty('--accent-glow', 'rgba(239, 68, 68, 0.45)');
+        root.style.setProperty('--accent-gold', '#f87171');
+      } else if (spatialTheme === 'amethyst') {
+        root.style.setProperty('--accent-glow', 'rgba(168, 85, 247, 0.45)');
+        root.style.setProperty('--accent-gold', '#c084fc');
+      } else if (spatialTheme === 'azure') {
+        root.style.setProperty('--accent-glow', 'rgba(6, 182, 212, 0.45)');
+        root.style.setProperty('--accent-gold', '#22d3ee');
+      } else if (spatialTheme === 'aurora') {
+        root.style.setProperty('--accent-glow', 'rgba(16, 185, 129, 0.45)');
+        root.style.setProperty('--accent-gold', '#34d399');
+      } else if (spatialTheme === 'liquidglass') {
+        root.style.setProperty('--accent-glow', 'rgba(0, 240, 255, 0.55)');
+        root.style.setProperty('--accent-gold', '#00f0ff');
+      } else if (spatialTheme === 'light') {
+        root.style.setProperty('--accent-glow', 'rgba(255, 255, 255, 0.55)');
+        root.style.setProperty('--accent-gold', '#f1f5f9');
+      } else if (spatialTheme === 'rose') {
+        root.style.setProperty('--accent-glow', 'rgba(244, 63, 94, 0.45)');
+        root.style.setProperty('--accent-gold', '#fb7185');
+      } else if (spatialTheme === 'lavender') {
+        root.style.setProperty('--accent-glow', 'rgba(192, 132, 252, 0.45)');
+        root.style.setProperty('--accent-gold', '#d8b4fe');
+      } else if (spatialTheme === 'sky') {
+        root.style.setProperty('--accent-glow', 'rgba(14, 165, 233, 0.45)');
+        root.style.setProperty('--accent-gold', '#38bdf8');
+      } else if (spatialTheme === 'sage') {
+        root.style.setProperty('--accent-glow', 'rgba(132, 204, 22, 0.45)');
+        root.style.setProperty('--accent-gold', '#a3e635');
+      } else if (spatialTheme === 'custom' && customColors && customColors.accent) {
+        root.style.setProperty('--accent-glow', customColors.accent + '66');
+        root.style.setProperty('--accent-gold', customColors.accent);
+      } else {
+        root.style.setProperty('--accent-glow', 'rgba(59, 130, 246, 0.35)');
+        root.style.setProperty('--accent-gold', '#e5c479');
+      }
+    }
+
+    // ========================================================
+    // ATMOSPHERIC STAGE OVERLAYS ENGINE (Ambient Stage FX)
+    // Modes: 'none', 'boreal', 'cyberclub', 'goldembers', 'snow'
+    // ========================================================
+    function resizeStageOverlayCanvas() {
+      if (!stageOverlayCanvas) return;
+      stageOverlayCanvas.width = window.innerWidth;
+      stageOverlayCanvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', resizeStageOverlayCanvas);
+
+    function initStageOverlayParticles(mode) {
+      stageParticles = [];
+      const w = stageOverlayCanvas ? stageOverlayCanvas.width : window.innerWidth;
+      const h = stageOverlayCanvas ? stageOverlayCanvas.height : window.innerHeight;
+
+      if (mode === 'goldembers') {
+        const count = 45;
+        for (let i = 0; i < count; i++) {
+          stageParticles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            radius: Math.random() * 2.2 + 1.0,
+            vy: -(Math.random() * 1.2 + 0.4),
+            vx: (Math.random() - 0.5) * 0.6,
+            alpha: Math.random() * 0.8 + 0.2,
+            pulseSpeed: Math.random() * 0.04 + 0.02,
+            pulsePhase: Math.random() * Math.PI * 2
+          });
+        }
+      } else if (mode === 'snow') {
+        const count = 50;
+        for (let i = 0; i < count; i++) {
+          stageParticles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            radius: Math.random() * 2.5 + 1.2,
+            vy: Math.random() * 1.0 + 0.5,
+            vx: Math.random() * 0.4 - 0.2,
+            wobbleSpeed: Math.random() * 0.02 + 0.01,
+            wobbleAmp: Math.random() * 1.5 + 0.5,
+            wobblePhase: Math.random() * Math.PI * 2,
+            alpha: Math.random() * 0.6 + 0.3
+          });
+        }
+      } else if (mode === 'cyberclub') {
+        stageParticles = [
+          { originX: 0, originY: 0, angle: 0.6, targetAngle: 0.9, speed: 0.008, color: 'rgba(244, 63, 94, 0.16)', width: 140 },
+          { originX: w, originY: 0, angle: 2.5, targetAngle: 2.2, speed: 0.007, color: 'rgba(6, 182, 212, 0.18)', width: 160 },
+          { originX: w * 0.3, originY: 0, angle: 1.2, targetAngle: 1.7, speed: 0.010, color: 'rgba(168, 85, 247, 0.14)', width: 120 },
+          { originX: w * 0.7, originY: 0, angle: 2.0, targetAngle: 1.4, speed: 0.009, color: 'rgba(236, 72, 153, 0.15)', width: 130 }
+        ];
+      } else if (mode === 'liquidglass') {
+        const count = 40;
+        for (let i = 0; i < count; i++) {
+          stageParticles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            radius: Math.random() * 4.5 + 2.0,
+            vy: -(Math.random() * 0.9 + 0.3),
+            vx: (Math.random() - 0.5) * 0.4,
+            wobbleSpeed: Math.random() * 0.03 + 0.015,
+            wobbleAmp: Math.random() * 1.8 + 0.5,
+            wobblePhase: Math.random() * Math.PI * 2,
+            alpha: Math.random() * 0.5 + 0.25
+          });
+        }
+      }
+    }
+
+    function renderStageOverlay() {
+      if (!stageOverlayCtx || !stageOverlayCanvas || stageOverlayMode === 'none') {
+        if (stageOverlayAnimId) {
+          cancelAnimationFrame(stageOverlayAnimId);
+          stageOverlayAnimId = null;
+        }
+        return;
+      }
+
+      const w = stageOverlayCanvas.width;
+      const h = stageOverlayCanvas.height;
+      stageOverlayCtx.clearRect(0, 0, w, h);
+      stageAnimT += 0.016;
+
+      if (stageOverlayMode === 'boreal') {
+        stageOverlayCtx.save();
+        stageOverlayCtx.globalCompositeOperation = 'screen';
+        const bands = [
+          { color1: 'rgba(16, 185, 129, 0.14)', color2: 'rgba(16, 185, 129, 0.0)', yBase: h * 0.28, speed: 0.7, freq: 0.002, amp: 45 },
+          { color1: 'rgba(6, 182, 212, 0.16)', color2: 'rgba(6, 182, 212, 0.0)', yBase: h * 0.38, speed: 0.9, freq: 0.0025, amp: 60 },
+          { color1: 'rgba(168, 85, 247, 0.12)', color2: 'rgba(168, 85, 247, 0.0)', yBase: h * 0.48, speed: 0.5, freq: 0.0018, amp: 50 }
+        ];
+
+        bands.forEach(b => {
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 30) {
+            const y = b.yBase + Math.sin(x * b.freq + stageAnimT * b.speed) * b.amp + Math.cos(x * 0.001 - stageAnimT * 0.4) * (b.amp * 0.5);
+            stageOverlayCtx.lineTo(x, y);
+          }
+          stageOverlayCtx.lineTo(w, h);
+          stageOverlayCtx.closePath();
+
+          const grad = stageOverlayCtx.createLinearGradient(0, b.yBase - b.amp, 0, h);
+          grad.addColorStop(0, b.color1);
+          grad.addColorStop(0.65, b.color2);
+          stageOverlayCtx.fillStyle = grad;
+          stageOverlayCtx.fill();
+        });
+        stageOverlayCtx.restore();
+
+      } else if (stageOverlayMode === 'cyberclub') {
+        stageOverlayCtx.save();
+        stageOverlayCtx.globalCompositeOperation = 'screen';
+        stageParticles.forEach(l => {
+          l.angle += (l.targetAngle - l.angle) * l.speed;
+          if (Math.abs(l.targetAngle - l.angle) < 0.05) {
+            l.targetAngle = (l.originX === 0) ? (0.5 + Math.random() * 0.7) : (1.8 + Math.random() * 0.8);
+          }
+          const rayLen = Math.max(w, h) * 1.4;
+          const endX = l.originX + Math.cos(l.angle) * rayLen;
+          const endY = l.originY + Math.sin(l.angle) * rayLen;
+
+          const grad = stageOverlayCtx.createRadialGradient(l.originX, l.originY, 10, endX, endY, rayLen);
+          grad.addColorStop(0, l.color);
+          grad.addColorStop(0.8, 'rgba(0, 0, 0, 0)');
+
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.moveTo(l.originX, l.originY);
+          stageOverlayCtx.lineTo(endX - l.width / 2, endY);
+          stageOverlayCtx.lineTo(endX + l.width / 2, endY);
+          stageOverlayCtx.closePath();
+          stageOverlayCtx.fillStyle = grad;
+          stageOverlayCtx.fill();
+        });
+        stageOverlayCtx.restore();
+
+      } else if (stageOverlayMode === 'goldembers') {
+        stageOverlayCtx.save();
+        stageParticles.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx + Math.sin(stageAnimT * 2 + p.pulsePhase) * 0.4;
+          p.pulsePhase += p.pulseSpeed;
+          const curAlpha = Math.max(0.05, p.alpha * (0.6 + 0.4 * Math.sin(p.pulsePhase)));
+
+          if (p.y < -10) {
+            p.y = h + 10;
+            p.x = Math.random() * w;
+          }
+
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          stageOverlayCtx.fillStyle = `rgba(251, 191, 36, ${curAlpha})`;
+          stageOverlayCtx.shadowColor = '#f59e0b';
+          stageOverlayCtx.shadowBlur = 8;
+          stageOverlayCtx.fill();
+        });
+        stageOverlayCtx.restore();
+
+      } else if (stageOverlayMode === 'snow') {
+        stageOverlayCtx.save();
+        stageParticles.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx + Math.sin(stageAnimT * p.wobbleSpeed * 60 + p.wobblePhase) * p.wobbleAmp;
+
+          if (p.y > h + 10) {
+            p.y = -10;
+            p.x = Math.random() * w;
+          }
+          if (p.x < -10) p.x = w + 10;
+          if (p.x > w + 10) p.x = -10;
+
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          stageOverlayCtx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+          stageOverlayCtx.shadowColor = 'rgba(255, 255, 255, 0.6)';
+          stageOverlayCtx.shadowBlur = 4;
+          stageOverlayCtx.fill();
+        });
+        stageOverlayCtx.restore();
+
+      } else if (stageOverlayMode === 'liquidglass') {
+        // Floating liquid bubbles with reflection highlight + subtle caustic waves
+        stageOverlayCtx.save();
+        const bands = [
+          { color: 'rgba(0, 240, 255, 0.08)', yBase: h * 0.35, speed: 0.6, freq: 0.003, amp: 35 },
+          { color: 'rgba(6, 182, 212, 0.06)', yBase: h * 0.65, speed: 0.8, freq: 0.002, amp: 45 }
+        ];
+        stageOverlayCtx.globalCompositeOperation = 'screen';
+        bands.forEach(b => {
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 30) {
+            const y = b.yBase + Math.sin(x * b.freq + stageAnimT * b.speed) * b.amp;
+            stageOverlayCtx.lineTo(x, y);
+          }
+          stageOverlayCtx.lineTo(w, h);
+          stageOverlayCtx.closePath();
+          stageOverlayCtx.fillStyle = b.color;
+          stageOverlayCtx.fill();
+        });
+
+        stageParticles.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx + Math.sin(stageAnimT * p.wobbleSpeed * 60 + p.wobblePhase) * 0.6;
+
+          if (p.y < -20) {
+            p.y = h + 20;
+            p.x = Math.random() * w;
+          }
+
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          stageOverlayCtx.strokeStyle = `rgba(0, 240, 255, ${p.alpha * 0.8})`;
+          stageOverlayCtx.lineWidth = 1.2;
+          stageOverlayCtx.fillStyle = `rgba(0, 240, 255, ${p.alpha * 0.12})`;
+          stageOverlayCtx.shadowColor = '#00f0ff';
+          stageOverlayCtx.shadowBlur = 6;
+          stageOverlayCtx.fill();
+          stageOverlayCtx.stroke();
+
+          stageOverlayCtx.beginPath();
+          stageOverlayCtx.arc(p.x - p.radius * 0.32, p.y - p.radius * 0.32, Math.max(0.8, p.radius * 0.26), 0, Math.PI * 2);
+          stageOverlayCtx.fillStyle = `rgba(255, 255, 255, ${p.alpha * 0.9})`;
+          stageOverlayCtx.fill();
+        });
+        stageOverlayCtx.restore();
+      }
+
+      stageOverlayAnimId = requestAnimationFrame(renderStageOverlay);
+    }
+
+    function setStageOverlayMode(mode) {
+      stageOverlayMode = mode || 'none';
+      if (stageOverlayAnimId) {
+        cancelAnimationFrame(stageOverlayAnimId);
+        stageOverlayAnimId = null;
+      }
+      if (!stageOverlayCanvas || !stageOverlayCtx) return;
+      resizeStageOverlayCanvas();
+
+      if (stageOverlayMode === 'none') {
+        stageOverlayCtx.clearRect(0, 0, stageOverlayCanvas.width, stageOverlayCanvas.height);
+        return;
+      }
+
+      initStageOverlayParticles(stageOverlayMode);
+      stageOverlayAnimId = requestAnimationFrame(renderStageOverlay);
+    }
+
+    // ========================================================
+    // MULTI-DANCER STAGE ENGINE (1 TO 10 SIMULTANEOUS GIRLS)
+    // ========================================================
+    function syncMultiDancerSlots() {
+      if (!videos || videos.length === 0) return;
+      const screenContainer = document.getElementById('screen-container');
+
+      const targetCount = Math.max(0, maxDancers - 1);
+
+      // Remove excess secondary dancers and release media resources
+      while (secondaryDancers.length > targetCount) {
+        const sd = secondaryDancers.pop();
+        if (sd) {
+          if (sd.video) {
+            try {
+              sd.video.pause();
+              sd.video.removeAttribute('src');
+              sd.video.load();
+            } catch (e) {}
+          }
+          if (sd.container && sd.container.parentNode) {
+            sd.container.parentNode.removeChild(sd.container);
+          }
+        }
+      }
+
+      const totalW = window.innerWidth;
+      const dancerW = Math.round(nativeVideoWidth * currentScale);
+
+      // Reposition primary dancer if in multi-girl mode (only when no saved layout for primary)
+      if (maxDancers > 1 && secondaryDancers.length === 0 && !(savedSlotLayouts && savedSlotLayouts[0])) {
+        const primaryTargetX = Math.max(20, Math.round((totalW / (maxDancers + 1)) * 1 - dancerW / 2));
+        dancerPos.left = primaryTargetX;
+        updateDancerLayout();
+      }
+
+      while (secondaryDancers.length < targetCount) {
+        const slotIdx = secondaryDancers.length + 1;
+        const savedLayout = (savedSlotLayouts && savedSlotLayouts[slotIdx]) ? savedSlotLayouts[slotIdx] : null;
+        const slotInitScale = (savedLayout && typeof savedLayout.scale === 'number')
+          ? Math.max(0.05, Math.min(2.2, savedLayout.scale))
+          : currentScale;
+        const defaultLeft = Math.max(20, Math.round((totalW / (maxDancers + 1)) * (slotIdx + 1) - dancerW / 2));
+        const targetLeft = (savedLayout && typeof savedLayout.left === 'number')
+          ? Math.max(-100, Math.min(totalW - 80, Math.round(savedLayout.left)))
+          : defaultLeft;
+
+        const container = document.createElement('div');
+        container.className = 'dancer-container secondary-dancer';
+        container.id = `secondary-dancer-${slotIdx}`;
+        container.dataset.slot = String(slotIdx);
+        const initialW = Math.round(350 * slotInitScale);
+        const initialH = Math.round(550 * slotInitScale);
+        container.style.width = initialW + 'px';
+        container.style.height = initialH + 'px';
+        container.style.left = targetLeft + 'px';
+        container.style.bottom = '0px';
+        container.style.opacity = String(currentOpacity);
+        if (dancerContainer.style.filter) container.style.filter = dancerContainer.style.filter;
+
+        const secVideo = document.createElement('video');
+        secVideo.className = 'dancer-video';
+        secVideo.autoplay = false;
+        secVideo.playsInline = true;
+        secVideo.crossOrigin = 'anonymous';
+        secVideo.muted = currentMuted;
+        secVideo.volume = currentVolume;
+        secVideo.loop = loopSingleEnabled || !autoAdvanceEnabled;
+        secVideo.style.width = '100%';
+        secVideo.style.height = '100%';
+        secVideo.style.pointerEvents = 'none';
+        secVideo.style.opacity = '0';
+
+        const secCanvas = document.createElement('canvas');
+        secCanvas.className = 'gl-canvas';
+        secCanvas.style.display = 'none';
+        secCanvas.style.opacity = '0';
+        secCanvas.style.width = '100%';
+        secCanvas.style.height = '100%';
+        secCanvas.style.position = 'absolute';
+        secCanvas.style.top = '0';
+        secCanvas.style.left = '0';
+        secCanvas.style.pointerEvents = 'none';
+
+        const overlay = document.createElement('div');
+        overlay.className = 'dancer-name-overlay';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'dancer-title-name';
+        const showEl = document.createElement('div');
+        showEl.className = 'dancer-title-show';
+        overlay.appendChild(nameEl);
+        overlay.appendChild(showEl);
+
+        container.appendChild(secVideo);
+        container.appendChild(secCanvas);
+        container.appendChild(overlay);
+        screenContainer.appendChild(container);
+
+        let chosenIdx = (currentIndex + slotIdx) % videos.length;
+        if (!allowDuplicateShows) {
+          const used = [currentIndex, ...secondaryDancers.map(d => d.currentIndex)];
+          for (let vi = 0; vi < videos.length; vi++) {
+            if (!used.includes(vi)) {
+              chosenIdx = vi;
+              break;
+            }
+          }
+        }
+
+        const secSampleCanvas = document.createElement('canvas');
+        secSampleCanvas.width = 140;
+        secSampleCanvas.height = 220;
+        const secSampleCtx = secSampleCanvas.getContext('2d', { willReadFrequently: true });
+
+        const slotObj = {
+          slotIdx,
+          container,
+          video: secVideo,
+          glCanvas: secCanvas,
+          chromaRenderer: null,
+          chromaEnabled: undefined,
+          hasNativeAlpha: undefined,
+          detectedBackdrop: undefined,
+          isRevealed: false,
+          isMuted: false,
+          overlay,
+          pos: { left: targetLeft, bottom: 0 },
+          scale: slotInitScale,
+          nativeWidth: 350,
+          nativeHeight: 550,
+          currentIndex: chosenIdx,
+          sampleCanvas: secSampleCanvas,
+          sampleCtx: secSampleCtx,
+          lowestFootRelBottom: 0,
+          tightBounds: { relLeft: 0.15, relRight: 0.85, relTop: 0.05, relBottom: 0.98 },
+          isIntermission: false
+        };
+        slotObj.pos.bottom = getSlotFloorTargetBottom(slotObj, slotObj.scale || currentScale);
+        container.style.bottom = slotObj.pos.bottom + 'px';
+
+        secVideo.addEventListener('loadedmetadata', () => {
+          slotObj.nativeWidth = secVideo.videoWidth || 350;
+          slotObj.nativeHeight = secVideo.videoHeight || 550;
+          secSampleCanvas.width = 140;
+          secSampleCanvas.height = Math.round(140 * (slotObj.nativeHeight / slotObj.nativeWidth));
+          if (snapFloorEnabled) {
+            slotObj.pos.bottom = getSlotFloorTargetBottom(slotObj, slotObj.scale || currentScale);
+          }
+          updateSecondaryDancerLayout(slotObj);
+          syncDancerBounds();
+          if (secVideo.readyState >= 2) {
+            prepareAndRevealSlot(slotObj);
+          }
+        });
+
+        secVideo.addEventListener('playing', () => {
+          prepareAndRevealSlot(slotObj);
+          setTimeout(() => calculateBoundsForSlot(slotObj), 60);
+          setTimeout(() => calculateBoundsForSlot(slotObj), 250);
+        });
+
+        secVideo.addEventListener('loadeddata', () => {
+          prepareAndRevealSlot(slotObj);
+        });
+
+        secVideo.addEventListener('canplay', () => {
+          prepareAndRevealSlot(slotObj);
+        });
+
+        secVideo.addEventListener('timeupdate', () => {
+          if (isDancerSleeping) return;
+          if (showDurationLimit > 0 && secVideo.currentTime >= showDurationLimit * 60) {
+            if (!slotObj.isIntermission) {
+              slotObj.isIntermission = true;
+              secVideo.pause();
+              handleDancerEnd(container, secVideo, () => {
+                slotObj.isIntermission = false;
+                if (!isDancerSleeping) playSecondaryNext(slotObj);
+              });
+            }
+          }
+        });
+
+        secVideo.addEventListener('ended', () => {
+          if (isDancerSleeping) return;
+          if (loopSingleEnabled) {
+            secVideo.currentTime = 0;
+            secVideo.play();
+          } else {
+            handleDancerEnd(container, secVideo, () => {
+              if (!isDancerSleeping) playSecondaryNext(slotObj);
+            });
+          }
+        });
+
+        secondaryDancers.push(slotObj);
+        playSecondaryVideo(slotObj, chosenIdx, !isDancerSleeping);
+      }
+
+      syncDancerBounds();
+      ipcRenderer.send('dancer-state-sync', { slotPlaying: getSlotPlayingSummary() });
+    }
+
+    function playSecondaryNext(slotObj) {
+      if (isDancerSleeping) return;
+      if (!videos || videos.length === 0) return;
+      let nextIdx = (slotObj.currentIndex + 1) % videos.length;
+      if (shuffleEnabled) {
+        nextIdx = Math.floor(Math.random() * videos.length);
+      }
+      if (!allowDuplicateShows) {
+        const used = [currentIndex, ...secondaryDancers.filter(s => s !== slotObj).map(s => s.currentIndex)];
+        let candidate = nextIdx;
+        for (let attempt = 0; attempt < videos.length; attempt++) {
+          const idx = (candidate + attempt) % videos.length;
+          if (!used.includes(idx)) {
+            nextIdx = idx;
+            break;
+          }
+        }
+      }
+      playSecondaryVideo(slotObj, nextIdx, !isDancerSleeping);
+    }
+
+    function playSecondaryPrev(slotObj) {
+      if (isDancerSleeping) return;
+      if (!videos || videos.length === 0) return;
+      let prevIdx = (slotObj.currentIndex - 1 + videos.length) % videos.length;
+      if (!allowDuplicateShows) {
+        const used = [currentIndex, ...secondaryDancers.filter(s => s !== slotObj).map(s => s.currentIndex)];
+        let candidate = prevIdx;
+        for (let attempt = 0; attempt < videos.length; attempt++) {
+          const idx = (candidate - attempt + videos.length) % videos.length;
+          if (!used.includes(idx)) {
+            prevIdx = idx;
+            break;
+          }
+        }
+      }
+      playSecondaryVideo(slotObj, prevIdx, !isDancerSleeping);
+    }
+
+    function playSecondaryVideo(slotObj, index, forceWake = false) {
+      if (!videos || videos.length === 0) return;
+      if (index < 0) index = videos.length - 1;
+      if (index >= videos.length) index = 0;
+      slotObj.currentIndex = index;
+
+      if (isDancerSleeping && !forceWake) {
+        console.log('[playSecondaryVideo] Engine is OFF / Dancer is sleeping. Suppressing auto-play.');
+        if (videos && videos[index]) {
+          const item = videos[index];
+          const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(item.fullPath) : `file://${item.fullPath}`;
+          slotObj.video.src = formattedUrl;
+          slotObj.video.pause();
+        }
+        return;
+      }
+
+      resetSlotVisualsForNewVideo(slotObj);
+
+      const item = videos[index];
+      recordRecentShow(item);
+      if (typeof isElementOpen === 'function' && typeof playlistDrawer !== 'undefined' && isElementOpen(playlistDrawer)) {
+        renderPlaylist(searchInput ? searchInput.value : '');
+      }
+      const modelName = item.modelName || 'Lotus';
+      const showName = item.costume || (item.folderName && item.folderName !== 'Studio' ? item.folderName : '') || '';
+      showDancerBadge(slotObj.container, modelName, showName);
+
+      const formattedUrl = window.__lotus_format_video_url ? window.__lotus_format_video_url(item.fullPath) : `file://${item.fullPath}`;
+      slotObj.video.src = formattedUrl;
+      slotObj.video.muted = slotObj.isMuted !== undefined ? slotObj.isMuted : currentMuted;
+      slotObj.video.volume = currentVolume;
+      slotObj.video.play()
+        .then(() => {
+          scheduleEarlyReveal(slotObj);
+        })
+        .catch(e => console.error('Secondary play error:', e));
+      scheduleEarlyReveal(slotObj);
+
+      if (activeWheelTarget === slotObj && wheelModelName) {
+        wheelModelName.innerText = `${modelName} [Dancer ${slotObj.slotIdx + 1}]`;
+        updateHeartIconUI();
+        updateWheelAudioUI();
+        updateWheelChromaUI();
+        updatePlayButtonUI(!slotObj.video.paused);
+      }
+      ipcRenderer.send('dancer-state-sync', { slotPlaying: getSlotPlayingSummary() });
+    }
+
+    function updateSecondaryDancerLayout(slotObj) {
+      const slotScale = slotObj.scale !== undefined ? slotObj.scale : currentScale;
+      const w = Math.round(slotObj.nativeWidth * slotScale);
+      const h = Math.round(slotObj.nativeHeight * slotScale);
+      slotObj.container.style.width = w + 'px';
+      slotObj.container.style.height = h + 'px';
+      slotObj.container.style.left = slotObj.pos.left + 'px';
+      slotObj.container.style.bottom = slotObj.pos.bottom + 'px';
+    }
+
+    function playCustomVideoPath(filePath, forceWake = false) {
+      if (!filePath) return;
+      if (isDancerSleeping) {
+        if (!forceWake) {
+          console.log('[playCustomVideoPath] Engine is OFF / Dancer is sleeping. Suppressing auto-play.');
+          return;
+        }
+        wakeDancer();
+      }
+      resetSlotVisualsForNewVideo(primarySlot);
+      lowestFootRelBottom = 0;
+      tightBounds = { relLeft: 0.30, relRight: 0.70, relTop: 0.05, relBottom: 0.98 };
+      const base = filePath.split('/').pop().replace(/\.[^/.]+$/, '');
+      const parts = filePath.split('/');
+      const folder = parts.length > 1 ? parts[parts.length - 2] : '';
+      const showName = (folder && folder !== 'Studio') ? folder : '';
+      recordRecentShow({ fullPath: filePath, path: filePath, modelName: base, folderName: folder, sizeMB: '' });
+      if (typeof isElementOpen === 'function' && typeof playlistDrawer !== 'undefined' && isElementOpen(playlistDrawer)) {
+        renderPlaylist(searchInput ? searchInput.value : '');
+      }
+      if (wheelModelName) wheelModelName.innerText = base;
+      showDancerBadge(dancerContainer, base, showName);
+      video.src = window.__lotus_format_video_url ? window.__lotus_format_video_url(filePath) : `file://${filePath}`;
+      video.muted = currentMuted;
+      video.volume = currentVolume;
+      video.play()
+        .then(() => {
+          console.log('Custom video playback started:', base);
+          scheduleEarlyReveal(primarySlot);
+        })
+        .catch(e => console.error('Play error:', e));
+      scheduleEarlyReveal(primarySlot);
+      updatePlayButtonUI(true);
+      ipcRenderer.send('dancer-state-sync', {
+        currentIndex: -1,
+        modelName: base,
+        isPlaying: true,
+        scale: currentScale,
+        floorSnap: snapFloorEnabled
+      });
+    }
+
+    // Global IPC Event Listeners from Menu Bar Tray & Library Window
+    ipcRenderer.on('trigger-play-pause', togglePlay);
+    ipcRenderer.on('trigger-next', playNextVideo);
+    ipcRenderer.on('trigger-prev', () => playVideo(currentIndex - 1));
+
+    ipcRenderer.on('set-volume', (event, val) => {
+      const num = typeof event === 'number' ? event : (typeof val === 'number' ? val : parseFloat(val));
+      if (!isNaN(num)) {
+        currentVolume = Math.max(0, Math.min(1, num));
+        video.volume = currentVolume;
+        if (secondaryDancers && secondaryDancers.length > 0) {
+          secondaryDancers.forEach(sd => {
+            if (sd.video) sd.video.volume = currentVolume;
+          });
+        }
+        console.log('[Dancer] Volume updated to:', currentVolume);
+      }
+    });
+
+    ipcRenderer.on('set-muted', (event, val) => {
+      const isMuted = typeof event === 'boolean' ? event : !!val;
+      currentMuted = isMuted;
+      primarySlot.isMuted = isMuted;
+      video.muted = currentMuted;
+      if (secondaryDancers && secondaryDancers.length > 0) {
+        secondaryDancers.forEach(sd => {
+          sd.isMuted = isMuted;
+          if (sd.video) sd.video.muted = currentMuted;
+        });
+      }
+      if (activeWheelTarget) updateWheelAudioUI();
+      console.log('[Dancer] Muted updated to:', currentMuted);
+    });
+
+    ipcRenderer.on('toggle-slot-mute', (event, slotIdx) => {
+      const sIdx = typeof event === 'number' ? event : (typeof slotIdx === 'number' ? slotIdx : 0);
+      const slots = getAllDancerSlots();
+      const target = slots.find(s => (s === primarySlot ? 0 : s.slotIdx) === sIdx) || slots[sIdx];
+      if (target && target.video) {
+        target.video.muted = !target.video.muted;
+        target.isMuted = target.video.muted;
+        if (activeWheelTarget === target) {
+          updateWheelAudioUI();
+        }
+        ipcRenderer.send('dancer-mute-changed', {
+          slotIdx: target === primarySlot ? 0 : target.slotIdx,
+          muted: target.video.muted
+        });
+        ipcRenderer.send('dancer-state-sync', { slotPlaying: getSlotPlayingSummary() });
+      }
+    });
+
+    ipcRenderer.on('set-auto-advance', (event, val) => {
+      const v = typeof event === 'boolean' ? event : !!val;
+      autoAdvanceEnabled = v;
+      video.loop = loopSingleEnabled || (!autoAdvanceEnabled && userQueue.length === 0);
+    });
+    ipcRenderer.on('set-loop-single', (event, val) => {
+      const isLoop = typeof event === 'boolean' ? event : !!val;
+      loopSingleEnabled = isLoop;
+      if (hudLoopBtn) hudLoopBtn.classList.toggle('active', loopSingleEnabled);
+      video.loop = loopSingleEnabled || (!autoAdvanceEnabled && userQueue.length === 0);
+    });
+    ipcRenderer.on('sync-user-queue', (event, q) => {
+      const queue = Array.isArray(event) ? event : (Array.isArray(q) ? q : []);
+      userQueue = queue;
+      video.loop = loopSingleEnabled || (!autoAdvanceEnabled && userQueue.length === 0);
+    });
+
+    ipcRenderer.on('toggle-dancer-power', () => {
+      if (isDancerSleeping) {
+        wakeDancer();
+      } else {
+        sleepDancer();
+      }
+    });
+
+    ipcRenderer.on('wake-dancer', () => {
+      wakeDancer();
+    });
+
+    ipcRenderer.on('sleep-dancer', () => {
+      sleepDancer();
+    });
+    ipcRenderer.on('play-video-index', (event, idx, slot) => {
+      const targetSlot = typeof slot === 'number' ? slot : (typeof event === 'number' && typeof idx === 'number' ? idx : 0);
+      const chosenIdx = typeof slot === 'number' ? idx : (typeof event === 'number' ? event : idx);
+      if (targetSlot === 0) {
+        playVideo(chosenIdx, true);
+      } else {
+        if (targetSlot >= maxDancers) {
+          maxDancers = Math.min(10, targetSlot + 1);
+          syncMultiDancerSlots();
+        }
+        const secIdx = targetSlot - 1;
+        if (secondaryDancers && secondaryDancers[secIdx]) {
+          playSecondaryVideo(secondaryDancers[secIdx], chosenIdx, true);
+        }
+      }
+    });
+    ipcRenderer.on('play-video-path', (event, filePath) => playCustomVideoPath(filePath, true));
+    ipcRenderer.on('reload-videos', handleReloadVideos);
+    ipcRenderer.on('trigger-playlist', () => {
+      ipcRenderer.send('open-library-window', 'models');
+    });
+    ipcRenderer.on('trigger-snap-floor', animateToFloor);
+    ipcRenderer.on('set-floor-snap', (event, val) => {
+      snapFloorEnabled = val;
+      btnAutoFloor.classList.toggle('active-indicator', snapFloorEnabled);
+      if (snapFloorEnabled) animateToFloor();
+    });
+    ipcRenderer.on('set-dock-snap', (event, val) => {
+      dockSnapEnabled = val;
+      if (snapFloorEnabled) animateToFloor();
+    });
+    ipcRenderer.on('set-shuffle', (event, val) => {
+      shuffleEnabled = val;
+    });
+    ipcRenderer.on('set-show-scrubber', (event, val) => {
+      setShowScrubber(val);
+    });
+    ipcRenderer.on('set-scale', (event, s) => applyScale(s));
+    ipcRenderer.on('set-opacity', (event, o) => {
+      currentOpacity = o;
+      dancerContainer.style.opacity = o;
+      if (secondaryDancers && secondaryDancers.length > 0) {
+        secondaryDancers.forEach(sd => sd.container.style.opacity = String(o));
+      }
+    });
+    ipcRenderer.on('set-shadow', (event, val) => {
+      const f = val ? 'drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45))' : 'none';
+      dancerContainer.style.filter = f;
+      if (secondaryDancers && secondaryDancers.length > 0) {
+        secondaryDancers.forEach(sd => sd.container.style.filter = f);
+      }
+    });
+    ipcRenderer.on('set-max-dancers', (event, val) => {
+      const v = typeof event === 'number' ? event : val;
+      clearAllZoomStates();
+      maxDancers = Math.max(1, Math.min(10, v));
+      syncMultiDancerSlots();
+    });
+    ipcRenderer.on('set-allow-duplicate-shows', (event, val) => {
+      const v = typeof event === 'boolean' ? event : !!val;
+      allowDuplicateShows = v;
+    });
+    ipcRenderer.on('set-intermission-delay', (event, val) => {
+      const v = typeof event === 'number' ? event : val;
+      intermissionDelay = v;
+    });
+    ipcRenderer.on('set-show-duration-limit', (event, val) => {
+      const v = typeof event === 'number' ? event : val;
+      showDurationLimit = v;
+    });
+    ipcRenderer.on('set-show-model-name', (event, val) => {
+      const v = typeof event === 'boolean' ? event : !!val;
+      showModelName = v;
+    });
+    ipcRenderer.on('set-prevent-upscale', (event, val) => {
+      const v = typeof event === 'boolean' ? event : !!val;
+      preventUpscale = v;
+      if (preventUpscale && currentScale > 1.0) {
+        applyScale(1.0);
+      }
+    });
+    ipcRenderer.on('set-spatial-theme', (event, val) => {
+      const theme = typeof event === 'string' ? event : val;
+      if (theme) setSpatialTheme(theme);
+    });
+    ipcRenderer.on('set-left-click-action', (event, val) => {
+      const v = typeof event === 'string' ? event : val;
+      if (v) leftClickAction = v;
+    });
+    ipcRenderer.on('set-zoom-scale', (event, val) => {
+      const v = typeof event === 'number' ? event : parseFloat(val);
+      if (!isNaN(v)) {
+        zoomScale = Math.max(0.25, Math.min(2.0, v));
+        getAllDancerSlots().forEach(slot => {
+          if (slot.isCompactSize) {
+            applyScaleForSlot(slot, zoomScale);
+          }
+        });
+      }
+    });
+    ipcRenderer.on('set-hide-others-on-zoom', (event, val) => {
+      const v = typeof event === 'boolean' ? event : Boolean(val);
+      hideOthersOnZoom = v;
+      if (!v) {
+        let unhid = false;
+        getAllDancerSlots().forEach(other => {
+          if (other.hiddenByZoom) {
+            restoreSlotFromZoomHide(other);
+            unhid = true;
+          }
+        });
+        if (unhid) syncDancerBounds();
+      } else {
+        const zoomedSlot = getAllDancerSlots().find(s => s.isCompactSize);
+        if (zoomedSlot) {
+          getAllDancerSlots().forEach(other => {
+            if (other !== zoomedSlot) hideSlotForZoom(other);
+          });
+          syncDancerBounds();
+        }
+      }
+    });
+    ipcRenderer.on('request-dancer-state', () => {
+      ipcRenderer.send('dancer-state-sync', {
+        currentIndex,
+        isPlaying: Boolean(!isDancerSleeping && video && !video.paused),
+        scale: currentScale,
+        floorSnap: snapFloorEnabled,
+        slotPlaying: getSlotPlayingSummary()
+      });
+    });
+    ipcRenderer.on('sync-custom-playlists', (event, playlists) => {
+      const list = Array.isArray(event) ? event : (Array.isArray(playlists) ? playlists : []);
+      customPlaylists = list;
+      if (isElementOpen(playlistDrawer) && currentDrawerTab === 'playlists') {
+        renderPlaylist(searchInput ? searchInput.value : '');
+      }
+    });
+    ipcRenderer.on('play-slot-pause-toggle', (event, slotIdx) => {
+      const sIdx = typeof event === 'number' ? event : (typeof slotIdx === 'number' ? slotIdx : 0);
+      const slots = getAllDancerSlots();
+      const target = slots[sIdx];
+      if (!target) return;
+      togglePlaySlot(target);
+      ipcRenderer.send('dancer-state-sync', { slotPlaying: getSlotPlayingSummary() });
+    });
+    ipcRenderer.on('reset-slot-layout', (event, slotIdx) => {
+      const sIdx = typeof event === 'number' ? event : (typeof slotIdx === 'number' ? slotIdx : -1);
+      clearAllZoomStates();
+      const totalW = window.innerWidth;
+      const slots = getAllDancerSlots();
+      const count = Math.max(1, slots.length);
+      slots.forEach((s, idx) => {
+        if (sIdx !== -1 && sIdx !== idx) return;
+        const w = Math.round((s.nativeWidth || 350) * currentScale);
+        s.scale = currentScale;
+        s.pos.left = count === 1
+          ? Math.max(50, Math.floor((totalW - w) / 2))
+          : Math.max(20, Math.round((totalW / (count + 1)) * (idx + 1) - w / 2));
+        if (snapFloorEnabled) s.pos.bottom = getSlotFloorTargetBottom(s, s.scale);
+        if (s === primarySlot) updateDancerLayout();
+        else updateSecondaryDancerLayout(s);
+      });
+      syncDancerBounds();
+      scheduleSaveSlotLayouts();
+    });
+    ipcRenderer.on('set-stage-overlay', (event, val) => {
+      const v = typeof event === 'string' ? event : val;
+      setStageOverlayMode(v || 'none');
+    });
+    ipcRenderer.on('set-custom-theme', (event, data) => {
+      const cfg = (data && typeof data === 'object') ? data : event;
+      if (cfg) setSpatialTheme('custom', cfg);
+    });
+
+    window.__lotus_on_display_changed = function(idx, w, h) {
+      resizeStageOverlayCanvas();
+      if (snapFloorEnabled) animateToFloor();
+    };
+    ipcRenderer.on('set-chroma-key', (event, cfg) => {
+      setChromaKey(cfg.enabled, cfg.color, cfg.tolerance, cfg.smoothness);
+    });
+    ipcRenderer.on('sync-favorites', (event, favs) => {
+      favoritesList = favs || [];
+      updateHeartIconUI();
+    });
+    ipcRenderer.on('trigger-stealth', toggleStealth);
+
+    init();
+  </script>
+</body>
+</html>
