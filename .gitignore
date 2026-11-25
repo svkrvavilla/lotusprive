@@ -8,6 +8,7 @@ Thumbs.db
 
 # Build outputs & Rust target
 **/target/
+/Builds/
 dist/
 *.dmg
 *.exe
